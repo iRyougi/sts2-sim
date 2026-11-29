@@ -101,6 +101,17 @@ public abstract class EventModel : AbstractModel
         }
     }
 
+    internal bool HasPendingOrActiveRewardOffers
+    {
+        get
+        {
+            lock (_stateLock)
+            {
+                return _pendingRewardOffers.Count > 0 || _suspendedRewardOffers.Count > 0;
+            }
+        }
+    }
+
     public bool HasPendingForcedCombat
     {
         get
@@ -262,7 +273,9 @@ public abstract class EventModel : AbstractModel
     {
         SetOptions(EmptyOptions());
         IsFinished = true;
-        EnsureCleanup();
+        // MegaCrit.Sts2.Core.Models.Events.TheFutureOfPotions.Trade awaits RewardsCmd.OfferCustom before Done()/OnEventFinished:
+        // keep LocksPotions in effect until queued event reward offers finish resolving.
+        if (!HasPendingOrActiveRewardOffers) EnsureCleanup();
     }
 
     internal void EnsureCleanup()

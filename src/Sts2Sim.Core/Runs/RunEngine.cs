@@ -766,6 +766,10 @@ public sealed class RunEngine
         {
             await ResolveRewardsAsync(rewards);
         }
+        if (eventRoom.Event.IsFinished && !eventRoom.Event.HasPendingOrActiveRewardOffers)
+        {
+            eventRoom.Event.EnsureCleanup();
+        }
     }
 
     private static async Task ResolveRewardsAsync(RewardsSet rewards)

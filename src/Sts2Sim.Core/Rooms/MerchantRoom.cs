@@ -106,7 +106,8 @@ public sealed class MerchantRoom : AbstractRoom
     /// <summary>Headless equivalent of the shop window covering the merchant target button.</summary>
     public bool IsInventoryOpen { get; set; }
 
-    public bool IsMerchantTargetAvailable(Player player) => _isActive && !IsInventoryOpen && !HasPendingRewards &&
+    // MegaCrit.Sts2.Core.Models.Potions.FoulPotion.GetFoulPotionMerchantTarget: checks !inventory.IsOpen, not pending rewards.
+    public bool IsMerchantTargetAvailable(Player player) => _isActive && !IsInventoryOpen &&
         ReferenceEquals(_inventoryRunState, player.RunState) && _inventories.ContainsKey(player) &&
         ReferenceEquals(player.RunState.CurrentRoom, this);
 

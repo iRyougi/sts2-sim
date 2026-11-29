@@ -41,7 +41,8 @@ public static class PotionCmd
 
     /// <summary>All gameplay potion acquisition routes through this gate; trusted setup/restore may
     /// still use <see cref="Player.AddPotionInternal"/> directly. History/UI remain omitted (#170).</summary>
-    public static async Task<bool> TryToProcure(PotionModel potion, Player player)
+    // MegaCrit.Sts2.Core.Commands.PotionCmd.TryToProcure(PotionModel, Player, int)
+    public static async Task<bool> TryToProcure(PotionModel potion, Player player, int slotIndex = -1)
     {
         ArgumentNullException.ThrowIfNull(potion);
         ArgumentNullException.ThrowIfNull(player);
@@ -56,12 +57,14 @@ public static class PotionCmd
         {
             throw new InvalidOperationException("Potion is already in a slot.");
         }
-        if (!player.PotionSlots.Contains(null))
+        if (slotIndex < 0
+                ? !player.PotionSlots.Contains(null)
+                : slotIndex >= player.PotionSlots.Count || player.PotionSlots[slotIndex] is not null)
         {
             return false;
         }
 
-        player.AddPotionInternal(potion);
+        player.AddPotionInternal(potion, slotIndex);
         (player.Creature.CombatState as CombatState)?.PredictionSink?.PotionProcured(player, potion);
         await Hook.AfterPotionProcured(player.RunState, player.Creature.CombatState, potion);
         return true;

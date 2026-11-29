@@ -118,6 +118,29 @@ public sealed class RestSiteHealHookTests : IDisposable
         var foreignRewards = new List<Reward>();
         Assert.Empty(Hook.ModifyRestSiteHealRewards(runState, foreign, foreignRewards, isMimicked));
         Assert.Empty(foreignRewards);
+
+        if (!isMimicked)
+        {
+            await RelicCmd.Obtain(ModelDb.Relic<MiniatureTent>(), player);
+            foreach (CardModel deckCard in player.Deck.Cards.Where(card => card.IsUpgradable))
+            {
+                deckCard.Upgrade();
+            }
+            var restRoom = new RestSiteRoom();
+            runState.PushRoom(restRoom);
+            await restRoom.Enter(runState);
+            IReadOnlyList<RestSiteDecision> initialDecisions = restRoom.GetAvailableDecisions(runState, player);
+            Assert.DoesNotContain(initialDecisions, decision => decision is RestSiteDecision.Smith);
+            await restRoom.ResolveAsync(player, initialDecisions.OfType<RestSiteDecision.Heal>().Single());
+            var freshStrike = (CardModel)ModelDb.Card<Sts2Sim.Core.Models.Cards.StrikeRegent>().MutableClone();
+            freshStrike.AssignOwner(player);
+            await CardPileCmd.AddToDeck(freshStrike);
+            Assert.Contains(
+                restRoom.GetAvailableDecisions(runState, player),
+                decision => decision is RestSiteDecision.Smith smith && ReferenceEquals(smith.Card, freshStrike));
+            await restRoom.Exit(runState);
+            runState.PopCurrentRoom();
+        }
     }
 }
 

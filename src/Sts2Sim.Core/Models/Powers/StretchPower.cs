@@ -16,6 +16,7 @@ public sealed class StretchPower : PowerModel
 
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
+    public int AmountWhenCardStarted => _amountWhenCardStarted;
 
     public override Task BeforeCardPlayed(CardPlay cardPlay)
     {
@@ -53,6 +54,7 @@ public sealed class StretchPower : PowerModel
     private static bool GainsBlock(CardModel card) =>
         card.GainsBlock || card.Enchantments.Any(enchantment => enchantment.GainsBlock);
 
+    // MegaCrit.Sts2.Core.Models.Powers.StretchPower.AfterCardPlayed: clears cardPlay and gaveBonusBlock, leaves amountWhenCardStarted.
     public override async Task AfterCardPlayed(CardPlay cardPlay)
     {
         if (ReferenceEquals(cardPlay, _cardPlay))
@@ -63,7 +65,6 @@ public sealed class StretchPower : PowerModel
                 _gaveBonusBlock = false;
                 await PowerCmd.ModifyAmount(Owner.CombatState!, this, -_amountWhenCardStarted, null, null);
             }
-            _amountWhenCardStarted = 0;
         }
     }
 
@@ -71,8 +72,16 @@ public sealed class StretchPower : PowerModel
     {
         base.DeepCloneFields();
         _cardPlay = null;
-        _amountWhenCardStarted = 0;
         _gaveBonusBlock = false;
+    }
+
+    internal override void RestoreCombatCloneReferencesFrom(
+        PowerModel source,
+        IReadOnlyDictionary<CardModel, CardModel> cardMap,
+        IReadOnlyDictionary<Creature, Creature> creatureMap)
+    {
+        base.RestoreCombatCloneReferencesFrom(source, cardMap, creatureMap);
+        _amountWhenCardStarted = ((StretchPower)source)._amountWhenCardStarted;
     }
 
     internal override void AppendCombatStateDescription(
@@ -80,7 +89,8 @@ public sealed class StretchPower : PowerModel
         CombatStateDescriptionContext context)
     {
         context.AssertTransientEmpty(
-            _cardPlay is null && _amountWhenCardStarted == 0 && !_gaveBonusBlock,
-            $"{nameof(_cardPlay)}/{nameof(_amountWhenCardStarted)}/{nameof(_gaveBonusBlock)}");
+            _cardPlay is null && !_gaveBonusBlock,
+            $"{nameof(_cardPlay)}/{nameof(_gaveBonusBlock)}");
+        builder.Append(_amountWhenCardStarted);
     }
 }

@@ -193,8 +193,9 @@ public static class CardSelectCmd
         IEnumerable<CardModel> candidates = pile.Cards.Where(filter ?? (_ => true));
         List<CardModel> options = candidates.ToList();
         bool manual = requireManualConfirmation ?? (minCount != maxCount);
+        // 原版 MegaCrit.Sts2.Core.Commands.CardSelectCmd.FromCombatPile：orderby x.Rarity, x（走 CardModel.CompareTo）。
         if (pile.Type == PileType.Draw && (manual || options.Count > minCount))
-            candidates = options.OrderBy(card => card.Rarity).ThenBy(card => card.Id);
+            candidates = options.OrderBy(card => card.Rarity).ThenBy(card => card);
         else
             candidates = options;
         return SelectCardsAsync(ResolveSelector(combatState.CardSelectionSource), player,

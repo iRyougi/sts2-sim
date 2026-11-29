@@ -148,11 +148,15 @@ public sealed class UnderdocksEventBatchATests : IDisposable
                 CardModel firstTransformable = player.Deck.Cards.First(card => card.IsTransformable);
                 CardModel targetTransformable = player.Deck.Cards.Last(card => card.IsTransformable);
                 Assert.NotSame(firstTransformable, targetTransformable);
+                var spoilsMap = (CardModel)ModelDb.Card<Sts2Sim.Core.Models.Cards.SpoilsMap>().MutableClone();
+                spoilsMap.AssignOwner(player);
+                await CardPileCmd.AddToDeck(spoilsMap);
                 runState.ConfigureCardSelectionSource(new LastCardsSelectionSource());
                 typeof(EndlessConveyor).GetField("_currentDishId", BindingFlags.Instance | BindingFlags.NonPublic)!
                     .SetValue(eventModel, "JELLY_LIVER");
                 await eventModel.ChooseOption(eventModel.CurrentOptions[0]);
                 Assert.Contains(firstTransformable, player.Deck.Cards);
+                Assert.Contains(spoilsMap, player.Deck.Cards);
                 Assert.DoesNotContain(targetTransformable, player.Deck.Cards);
                 await eventModel.ChooseOption(eventModel.CurrentOptions.Single(option => option.Key == "LEAVE"));
                 Assert.True(eventModel.IsFinished);

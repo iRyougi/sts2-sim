@@ -116,16 +116,11 @@ public sealed class Trial : EventModel
         Finish();
     }
 
+    // MegaCrit.Sts2.Core.Models.Events.Trial.NondescriptInnocent -> CardSelectCmd.FromDeckForTransformation
     private async Task NondescriptInnocentAsync()
     {
         await AddCurseAsync<Doubt>();
-        IReadOnlyList<CardModel> selected = await CardSelectCmd.SelectCardsAsync(
-            RunState,
-            Owner,
-            Owner.Deck.Cards.Where(card => card.IsTransformable),
-            2,
-            2,
-            this);
+        IReadOnlyList<CardModel> selected = await CardSelectCmd.FromDeckForTransformation(Owner, 2, this);
         foreach (CardModel card in selected)
         {
             await CardCmd.TransformToRandom(card, Rng, RunState);

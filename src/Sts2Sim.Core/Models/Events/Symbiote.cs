@@ -31,10 +31,10 @@ public sealed class Symbiote : EventModel
         Finish();
     }
 
+    // MegaCrit.Sts2.Core.Models.Events.Symbiote.KillWithFire -> CardSelectCmd.FromDeckForTransformation
     private async Task KillWithFire()
     {
-        foreach (var card in await CardSelectCmd.SelectCardsAsync(RunState, Owner,
-                     Owner.Deck.Cards.Where(c => c.IsTransformable), 1, 1, this))
+        foreach (var card in await CardSelectCmd.FromDeckForTransformation(Owner, 1, this))
             await CardCmd.TransformToRandom(card, Rng, RunState);
         Finish();
     }

@@ -925,6 +925,12 @@ public sealed class RunDriver
         {
             await ResolveRewardsAsync(rewards);
         }
+        if (eventRoom.Event.IsFinished &&
+            _runState.ActiveRewardOffers.Count == 0 &&
+            !eventRoom.Event.HasPendingOrActiveRewardOffers)
+        {
+            eventRoom.Event.EnsureCleanup();
+        }
     }
     // Bound failed replay/third-party decisions separately from successful shelf purchases.
     private const int MaxFailedShopPurchases = 32;

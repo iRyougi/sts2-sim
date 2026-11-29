@@ -17,6 +17,9 @@ public sealed class Fisticuffs : GeneratedCardModel
 
     protected override int CanonicalStarCost => -1;
 
+    // MegaCrit.Sts2.Core.Models.Cards.Fisticuffs.GainsBlock
+    public override bool GainsBlock => true;
+
     protected override async Task OnPlay(CardPlay cardPlay)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);

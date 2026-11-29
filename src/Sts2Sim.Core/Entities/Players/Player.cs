@@ -240,15 +240,16 @@ public sealed class Player
 
     public void IncrementCardRemovalsUsed() => CardRemovalsUsed++;
 
-    public PotionModel AddPotionInternal(PotionModel potion)
+    // MegaCrit.Sts2.Core.Entities.Players.Player.AddPotionInternal(PotionModel, int)
+    public PotionModel AddPotionInternal(PotionModel potion, int slotIndex = -1)
     {
         if (_potionSlots.Contains(potion))
         {
             throw new InvalidOperationException("Potion is already in a slot.");
         }
 
-        int emptyIndex = _potionSlots.IndexOf(null);
-        if (emptyIndex < 0)
+        int emptyIndex = slotIndex < 0 ? _potionSlots.IndexOf(null) : slotIndex;
+        if (emptyIndex < 0 || emptyIndex >= _potionSlots.Count || _potionSlots[emptyIndex] is not null)
         {
             throw new InvalidOperationException("No empty potion slot available.");
         }

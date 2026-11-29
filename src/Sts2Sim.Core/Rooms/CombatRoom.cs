@@ -520,6 +520,29 @@ public sealed class CombatRoom : AbstractRoom
             foreach (RewardsSet rewards in GeneratedRewards)
                 await Sts2Sim.Core.Hooks.Hook.BeforeCombatRewardOffered(rewards, Engine.State.RunState, this);
         }
+        else if (generateRewards && IsFinalActBoss())
+        {
+            // MegaCrit.Sts2.Core.Rewards.RewardsSet.WithRewardsFromRoom: final-act bosses skip room rewards
+            // (GenerateRewardsFor), but still offer CombatRoom.ExtraRewards (e.g. TheHunt).
+            // RewardsSet.GenerateWithoutOffering then runs Hook.ModifyRewards on that set as for any other room;
+            // each modifier decides by its own conditions (AmethystAubergine excludes the final-act boss itself).
+            var sets = new List<RewardsSet>();
+            foreach (Player player in Engine.State.Players)
+            {
+                var extraRewards = PendingExtraRewards(player).ToList();
+                Sts2Sim.Core.Hooks.Hook.ModifyRewards(Engine.State.RunState, player, extraRewards, RoomType);
+                if (extraRewards.Count == 0) continue;
+                var emptyGold = new GoldReward(amount: 0, player);
+                await emptyGold.Skip();
+                sets.Add(RewardsSet.CreateCustom(player, gold: emptyGold, extraRewards: extraRewards));
+            }
+            if (sets.Count > 0)
+            {
+                GeneratedRewards = sets.AsReadOnly();
+                foreach (RewardsSet rewards in GeneratedRewards)
+                    await Sts2Sim.Core.Hooks.Hook.BeforeCombatRewardOffered(rewards, Engine.State.RunState, this);
+            }
+        }
     }
 
     public override Task Exit(RunState? runState)

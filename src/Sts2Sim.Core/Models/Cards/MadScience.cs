@@ -76,10 +76,8 @@ public sealed class MadScience : CardModel, ICardDamageVariableProvider
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
         int hits = Rider == MadScienceRider.Violence ? 3 : 1;
-        for (int i = 0; i < hits; i++)
-        {
-            await DamageCmd.Attack(12m).FromCard(this, cardPlay).Targeting(cardPlay.Target).Execute();
-        }
+        // MegaCrit.Sts2.Core.Models.Cards.MadScience.ExecuteAttack: single AttackCommand with WithHitCount(hitCount).
+        await DamageCmd.Attack(12m).WithHitCount(hits).FromCard(this, cardPlay).Targeting(cardPlay.Target).Execute();
         if (Rider == MadScienceRider.Sapping)
         {
             await PowerCmd.Apply<WeakPower>(CombatState!, cardPlay.Target, 2m, Owner.Creature, this);

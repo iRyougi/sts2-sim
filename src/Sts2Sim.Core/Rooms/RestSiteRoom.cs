@@ -37,7 +37,11 @@ public sealed class RestSiteRoom : AbstractRoom
     {
         ArgumentNullException.ThrowIfNull(runState);
         ArgumentNullException.ThrowIfNull(player);
-        if (_remainingDecisions.TryGetValue(player, out List<RestSiteDecision>? existing)) return existing.ToArray();
+        if (_remainingDecisions.TryGetValue(player, out List<RestSiteDecision>? existing))
+        {
+            RefreshSmithDecisions(player, existing);
+            return existing.ToArray();
+        }
         var decisions = new List<RestSiteDecision> { new RestSiteDecision.Heal() };
         foreach (CardModel card in GetUpgradableCards(player)) decisions.Add(new RestSiteDecision.Smith(card));
         Hooks.Hook.ModifyAvailableRestSiteDecisions(runState, player, decisions);
@@ -107,9 +111,30 @@ public sealed class RestSiteRoom : AbstractRoom
     /// RESTORE, or Smith targets upgraded by a reward taken here) the only player action is leaving. The disabled
     /// options stay in the snapshot for display until the room is exited.
     /// </summary>
-    public bool HasRemainingDecisions(Player player) =>
-        _remainingDecisions.TryGetValue(player, out List<RestSiteDecision>? remaining)
-        && remaining.Any(decision => decision.IsEnabled);
+    public bool HasRemainingDecisions(Player player)
+    {
+        if (!_remainingDecisions.TryGetValue(player, out List<RestSiteDecision>? remaining)) return false;
+        RefreshSmithDecisions(player, remaining);
+        return remaining.Any(decision => decision.IsEnabled);
+    }
+
+    // MegaCrit.Sts2.Core.Entities.RestSite.SmithRestSiteOption.OnSelect -> CardSelectCmd.FromDeckForUpgrade:
+    // queries current upgradable deck cards at selection time, including cards obtained mid-rest-site (e.g. DreamCatcher).
+    private void RefreshSmithDecisions(Player player, List<RestSiteDecision> remaining)
+    {
+        if (!_displayedOptionIds.TryGetValue(player, out List<string>? displayed) || !displayed.Contains("smith"))
+            return;
+        Dictionary<CardModel, RestSiteDecision.Smith> existingByCard = remaining
+            .OfType<RestSiteDecision.Smith>()
+            .ToDictionary(smith => smith.Card, (IEqualityComparer<CardModel>)ReferenceEqualityComparer.Instance);
+        int insertAt = remaining.FindIndex(decision => decision is RestSiteDecision.Smith);
+        if (insertAt < 0) insertAt = remaining.FindIndex(decision => decision is RestSiteDecision.Heal) + 1;
+        remaining.RemoveAll(decision => decision is RestSiteDecision.Smith);
+        foreach (CardModel card in GetUpgradableCards(player))
+        {
+            remaining.Insert(insertAt++, existingByCard.TryGetValue(card, out var kept) ? kept : new RestSiteDecision.Smith(card));
+        }
+    }
 
     internal bool TryOfferRewardsFromCurrentRestSite(IRunState runState, RewardsSet rewards)
     {

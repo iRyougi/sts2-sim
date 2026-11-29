@@ -89,13 +89,8 @@ public sealed class EndlessConveyor : EventModel
                 if (upgradable.Length > 0) CardCmd.Upgrade(Rng.NextItem(upgradable)!);
                 break;
             case "JELLY_LIVER":
-                CardModel? transform = (await CardSelectCmd.SelectCardsAsync(
-                    RunState,
-                    Owner,
-                    Owner.Deck.Cards.Where(card => card.IsTransformable),
-                    1,
-                    1,
-                    this)).FirstOrDefault();
+                // MegaCrit.Sts2.Core.Models.Events.EndlessConveyor.JellyLiver -> CardSelectCmd.FromDeckForTransformation
+                CardModel? transform = (await CardSelectCmd.FromDeckForTransformation(Owner, 1, this)).FirstOrDefault();
                 if (transform is not null) await CardCmd.TransformToRandom(transform, Rng, RunState);
                 break;
             case "FRIED_EEL":

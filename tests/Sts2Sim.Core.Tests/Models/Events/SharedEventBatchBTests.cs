@@ -98,11 +98,21 @@ public sealed class SharedEventBatchBTests : IDisposable
         await enchantment.OnPlay(enchantment.Owner);
         Assert.Equal(hp - 2, player.Creature.CurrentHp);
         foreach (var card in player.Deck.Cards.ToArray()) CardPileCmd.Remove(card);
+        var questMap = (CardModel)ModelDb.Card<SpoilsMap>().MutableClone();
+        questMap.AssignOwner(player);
+        await CardPileCmd.AddToDeck(questMap);
         var first = (CardModel)ModelDb.Get(originalType).MutableClone();
         first.AssignOwner(player);
         await CardPileCmd.AddToDeck(first);
         await Choose(Begin<Symbiote>(run, player), "KILL_WITH_FIRE");
-        var replacement = Assert.Single(player.Deck.Cards);
+        Assert.Equal(2, player.Deck.Cards.Count);
+        Assert.Contains(player.Deck.Cards, c => ReferenceEquals(c, questMap));
+        if (first.Type == CardType.Quest)
+        {
+            Assert.Contains(player.Deck.Cards, c => ReferenceEquals(c, first));
+            return;
+        }
+        var replacement = Assert.Single(player.Deck.Cards, c => !ReferenceEquals(c, questMap));
         Assert.DoesNotContain(player.Deck.Cards, c => ReferenceEquals(c, first));
         Assert.NotEqual(first.Id, replacement.Id);
         if (expectedCharacter is not null)
@@ -151,9 +161,23 @@ public sealed class SharedEventBatchBTests : IDisposable
         Assert.Equal(1, Assert.Single(player.Relics.OfType<SilverCrucible>()).TimesUsed);
         Assert.Equal(3, player.PotionSlots.OfType<PotionModel>().Count());
         Assert.True(ev.IsFinished);
-        Assert.True(player.CanUseOrRemovePotions);
+        Assert.False(player.CanUseOrRemovePotions);
         await rewards.Card.SelectOption(rewards.Card.Options[0]);
+        ev.EnsureCleanup();
         Assert.True(player.CanUseOrRemovePotions);
+
+        var (driverRun, driverPlayer) = CreateRun();
+        driverPlayer.AddPotionInternal(ModelDb.Potion<BlockPotion>());
+        driverPlayer.AddPotionInternal(ModelDb.Potion<BlockPotion>());
+        var futureRoom = new EventRoom(() => (EventModel)ModelDb.Event<TheFutureOfPotions>().MutableClone());
+        driverRun.PushRoom(futureRoom);
+        await futureRoom.Enter(driverRun);
+        var probeSource = new FuturePotionLockDecisionSource(driverPlayer);
+        await new RunDriver(driverRun, probeSource).DriveEventAsync(futureRoom);
+        Assert.True(probeSource.ObservedLockedOnCardStep);
+        Assert.True(driverPlayer.CanUseOrRemovePotions);
+        await futureRoom.Exit(driverRun);
+        driverRun.PopCurrentRoom();
     }
 
     [Fact]
@@ -339,6 +363,24 @@ public sealed class SharedEventBatchBTests : IDisposable
     {
         public Task<IReadOnlyList<CardModel>> ChooseCardsAsync(CardSelectionRequest request) =>
             Task.FromResult<IReadOnlyList<CardModel>>(request.Candidates.Take(request.MinCount).ToArray());
+    }
+
+    private sealed class FuturePotionLockDecisionSource(Player player) : IRunDecisionSource
+    {
+        public bool ObservedLockedOnCardStep { get; private set; }
+        public Task<MapPoint> ChooseMapPointAsync(IReadOnlyList<MapPoint> options) => Task.FromResult(options[0]);
+        public Task<CombatDecision> ChooseCombatActionAsync(Sts2Sim.Core.Combat.CombatState state) => Task.FromResult<CombatDecision>(new CombatDecision.EndTurn());
+        public Task<Sts2Sim.Core.Events.EventOption> ChooseEventOptionAsync(IReadOnlyList<Sts2Sim.Core.Events.EventOption> options) => Task.FromResult(options[0]);
+        public Task<RewardDecision> ChooseRewardActionAsync(RewardsSet rewards)
+        {
+            if (!rewards.Gold.IsResolved) return Task.FromResult<RewardDecision>(new RewardDecision.TakeGold());
+            if (!rewards.Card.IsResolved)
+            {
+                ObservedLockedOnCardStep = !player.CanUseOrRemovePotions;
+                return Task.FromResult<RewardDecision>(new RewardDecision.SkipCard());
+            }
+            return Task.FromResult<RewardDecision>(new RewardDecision.Done());
+        }
     }
 
     private static async Task<CardModel> AddCard<T>(Player player) where T : CardModel

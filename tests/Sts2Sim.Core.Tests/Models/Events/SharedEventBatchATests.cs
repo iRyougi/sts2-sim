@@ -352,6 +352,14 @@ public sealed class SharedEventBatchATests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => PotionCmd.Use(potion, player, null));
         merchant.IsInventoryOpen = false;
         int gold = player.Gold;
+        await RewardsCmd.OfferCustom(player, [new GoldReward(10, player)]);
+        Assert.True(merchant.HasPendingRewards);
+        Assert.True(potion.PassesCustomUsabilityCheck);
+        Assert.True(merchant.TryDequeuePendingRewardOffer(out RewardsSet? pendingOffer));
+        await ((GoldReward)pendingOffer!.ExtraRewards[0]).Take();
+        await pendingOffer.Gold.Skip();
+        Assert.False(merchant.HasPendingRewards);
+        player.Gold = gold;
         await PotionCmd.Use(potion, player, null);
         Assert.Equal(gold + 100, player.Gold);
         await merchant.Exit(run);

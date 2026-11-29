@@ -255,6 +255,18 @@ public sealed class FoolFoundationTests : IDisposable
                 Assert.Equal(9, player.Creature.Block);
                 Assert.Empty(player.Creature.Powers.OfType<StretchPower>());
 
+                // EscapePlan drawing a non-Skill arms StretchPower._amountWhenCardStarted without consuming it;
+                // native StretchPower.AfterCardPlayed keeps amountWhenCardStarted non-zero across plays and clones.
+                foreach (CardModel drawCard in pcs.DrawPile.Cards.ToArray()) CardPileCmd.Remove(drawCard);
+                AddToPile<StrikeFool>(player, PileType.Draw);
+                EscapePlan missBlock = AddToPile<EscapePlan>(player, PileType.Hand);
+                await PowerCmd.Apply<StretchPower>(state, player.Creature, 5m, player.Creature, null);
+                await room.Engine.PlayCardAsync(player, missBlock, null);
+                StretchPower keptStretch = Assert.Single(player.Creature.Powers.OfType<StretchPower>());
+                Assert.Equal(5, keptStretch.AmountWhenCardStarted);
+                CombatState clonedStretchState = state.Clone();
+                Assert.Equal(5, Assert.Single(clonedStretchState.Players[0].Creature.Powers.OfType<StretchPower>()).AmountWhenCardStarted);
+
                 // Non-hand Sly discard must NOT autoplay, while Hand Sly discard DOES autoplay.
                 Joy drawSly = AddToPile<Joy>(player, PileType.Draw);
                 CardCmd.ApplySingleTurnSly(drawSly);

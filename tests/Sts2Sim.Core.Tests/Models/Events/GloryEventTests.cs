@@ -392,12 +392,26 @@ public sealed class GloryEventTests : IDisposable
         Assert.All(cardRewards, reward => Assert.Equal(3, reward.Options.Count));
 
         (RunState innocentRunState, Player innocentPlayer, Trial innocent) = await FindTrialPage("NONDESCRIPT");
+        CardModel keptFirst = innocentPlayer.Deck.Cards[0];
+        CardModel secondTransformable = innocentPlayer.Deck.Cards[1];
+        CardModel thirdTransformable = innocentPlayer.Deck.Cards[2];
+        foreach (CardModel card in innocentPlayer.Deck.Cards.ToArray())
+        {
+            CardPileCmd.Remove(card);
+        }
+        await CardPileCmd.AddToDeck(keptFirst);
+        var trialSpoilsMap = (CardModel)ModelDb.Card<SpoilsMap>().MutableClone();
+        trialSpoilsMap.AssignOwner(innocentPlayer);
+        await CardPileCmd.AddToDeck(trialSpoilsMap);
+        await CardPileCmd.AddToDeck(secondTransformable);
+        await CardPileCmd.AddToDeck(thirdTransformable);
         var transformSelection = new NonFirstCardsSelectionSource();
         innocentRunState.ConfigureCardSelectionSource(transformSelection);
-        CardModel firstTransformable = innocentPlayer.Deck.Cards.First(card => card.IsTransformable);
+        CardModel firstTransformable = keptFirst;
         int deckSizeBefore = innocentPlayer.Deck.Cards.Count;
         await Choose(innocent, "NONDESCRIPT_INNOCENT");
         Assert.Single(innocentPlayer.Deck.Cards.OfType<Doubt>());
+        Assert.Contains(trialSpoilsMap, innocentPlayer.Deck.Cards);
         Assert.Equal(deckSizeBefore + 1, innocentPlayer.Deck.Cards.Count);
         Assert.Contains(firstTransformable, innocentPlayer.Deck.Cards);
         Assert.Equal(2, transformSelection.Selected.Count);
@@ -527,11 +541,15 @@ public sealed class GloryEventTests : IDisposable
         (Player player, CombatRoom room) = await CreateCombatAsync($"mad-attack-{rider}");
         MadScience card = AddMadScience(player, CardType.Attack, rider);
         var enemy = room.Engine.State.HittableEnemies.Single();
+        enemy.SetMaxHpInternal(100);
+        enemy.HealInternal(100);
+        await PowerCmd.Apply<VigorPower>(room.Engine.State, player.Creature, 5m, player.Creature, null);
         int hpBefore = enemy.CurrentHp;
 
         await room.Engine.PlayCardAsync(player, card, enemy);
 
-        Assert.Equal(hpBefore - damage, enemy.CurrentHp);
+        int expectedHits = rider == MadScienceRider.Violence ? 3 : 1;
+        Assert.Equal(hpBefore - (damage + 5 * expectedHits), enemy.CurrentHp);
         Assert.Equal(weak, enemy.Powers.OfType<WeakPower>().Sum(power => power.Amount));
         Assert.Equal(vulnerable, enemy.Powers.OfType<VulnerablePower>().Sum(power => power.Amount));
         Assert.Equal(strangle, enemy.Powers.OfType<StranglePower>().Sum(power => power.Amount));

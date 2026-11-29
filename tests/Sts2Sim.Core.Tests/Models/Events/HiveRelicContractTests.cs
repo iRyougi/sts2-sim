@@ -158,6 +158,8 @@ public sealed class HiveRelicContractTests : IDisposable
         await RelicCmd.Obtain(ModelDb.Relic<AlchemicalCoffer>(), player);
         Assert.Equal(Player.InitialMaxPotionSlotCount + 4, player.MaxPotionCount);
         Assert.Equal(4, player.PotionSlots.Count(potion => potion is not null));
+        Assert.All(player.PotionSlots.Take(Player.InitialMaxPotionSlotCount), Assert.Null);
+        Assert.All(player.PotionSlots.Skip(Player.InitialMaxPotionSlotCount), Assert.NotNull);
         Assert.Equal(8, player.PlayerRng.NonCombatGeneration.Counter - potionRng);
         Assert.All(player.PotionSlots.OfType<PotionModel>(),
             potion => Assert.Contains(PotionFactory.GetOutOfCombatPool(player),
