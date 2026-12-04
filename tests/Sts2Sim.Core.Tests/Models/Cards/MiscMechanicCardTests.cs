@@ -27,7 +27,7 @@ public sealed class MiscMechanicCardTests : IDisposable
             typeof(Sts2Sim.Core.Models.Relics.DivineRight),
             typeof(WanderingGrunt),
             typeof(ParticleWall), typeof(ShiningStrike), typeof(Prolong), typeof(Impatience), typeof(Alchemize),
-            typeof(LunarBlast), typeof(Radiate), typeof(Supermassive), typeof(GoldAxe),
+            typeof(LunarBlast), typeof(Radiate), typeof(Supermassive), typeof(Murder), typeof(GoldAxe),
             typeof(BlockNextTurnPower), typeof(EnvenomPower), typeof(PoisonPower),
             typeof(Sts2Sim.Core.Models.Potions.StrengthPotion),
             typeof(Sts2Sim.Core.Models.Potions.PoisonPotion),
@@ -305,6 +305,32 @@ public sealed class MiscMechanicCardTests : IDisposable
         card.AssignOwner(player);
         CardPileCmd.Add(card, PileType.Hand);
         return card;
+    }
+
+    // Native CombatRoom.EnterInternal attaches player creatures to the combat before StartCombat creates
+    // PlayerCombatState, so Creature.CombatState is set while PlayerCombatState is still null. Card damage
+    // providers can be read in that window (e.g. to describe the deck) and must fall back to "no cards counted".
+    [Fact]
+    public void CountingDamageProviders_UseZeroCount_WhilePlayerIsAttachedBeforeCombatStart()
+    {
+        var runState = new RunState("count-providers-before-start", new Overgrowth());
+        Player player = Player.CreateForNewRun(ModelDb.Character<Regent>(), runState);
+        runState.AddPlayer(player);
+        var supermassive = (Supermassive)ModelDb.Card<Supermassive>().MutableClone();
+        supermassive.AssignOwner(player);
+        var murder = (Murder)ModelDb.Card<Murder>().MutableClone();
+        murder.AssignOwner(player);
+        var room = new CombatRoom(() => new[] { (MonsterModel)ModelDb.Monster<WanderingGrunt>().MutableClone() });
+
+        room.Prepare(runState);
+
+        Assert.NotNull(supermassive.CombatState);
+        Assert.Null(player.PlayerCombatState);
+        Assert.True(supermassive.TryGetThrashDamageVariable(out decimal supermassiveDamage));
+        Assert.Equal(5m, supermassiveDamage);
+        Assert.Equal(5d, supermassive.CardChoiceValue);
+        Assert.True(murder.TryGetThrashDamageVariable(out decimal murderDamage));
+        Assert.Equal(1m, murderDamage);
     }
 
     private static async Task<(Player player, CombatRoom room)> CreateCombatAsync(string seed, int enemyCount = 1)

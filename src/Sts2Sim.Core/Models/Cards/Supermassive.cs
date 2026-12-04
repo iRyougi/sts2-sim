@@ -15,12 +15,12 @@ public sealed class Supermassive : CardModel, ICardChoiceValueProvider, ICardDam
     {
         // Native CalculatedDamage.Calculate(null) counts this owner's generated cards.
         amount = BaseDamage + _damagePerGeneratedCard *
-            (CombatState is null ? 0 : Owner.PlayerCombatState!.CardsGeneratedThisCombat);
+            (Owner?.PlayerCombatState?.CardsGeneratedThisCombat ?? 0);
         return true;
     }
 
     public double CardChoiceValue => (double)(
-        BaseDamage + _damagePerGeneratedCard * Owner.PlayerCombatState!.CardsGeneratedThisCombat);
+        BaseDamage + _damagePerGeneratedCard * (Owner?.PlayerCombatState?.CardsGeneratedThisCombat ?? 0));
 
     public override CardType Type => CardType.Attack;
 
