@@ -8,7 +8,7 @@ public sealed class Murder : CardModel, ICardDamageVariableProvider
     public bool TryGetThrashDamageVariable(out decimal amount)
     {
         // Native CalculatedDamage.Calculate(null) counts this owner's combat draws.
-        amount = 1m + (CombatState is null ? 0m : Owner.PlayerCombatState!.CardsDrawnThisCombat);
+        amount = 1m + (Owner?.PlayerCombatState?.CardsDrawnThisCombat ?? 0m);
         return true;
     }
 
