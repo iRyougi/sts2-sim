@@ -18,7 +18,7 @@ public sealed class SoulFyshDominion : DominionModel
                 player.Creature.CombatState!,
                 beckon,
                 PileType.Draw,
-                creator: player,
+                creator: null,
                 position: CardPilePosition.Random);
         }
     }

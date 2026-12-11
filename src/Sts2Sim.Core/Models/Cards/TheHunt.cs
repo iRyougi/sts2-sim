@@ -3,6 +3,7 @@ using Sts2Sim.Core.Commands;
 using Sts2Sim.Core.Commands.Builders;
 using Sts2Sim.Core.Entities.Cards;
 using Sts2Sim.Core.Entities.Creatures;
+using Sts2Sim.Core.Models.Blitz;
 using Sts2Sim.Core.Models.Powers;
 using Sts2Sim.Core.Rewards;
 using Sts2Sim.Core.Rooms;
@@ -40,13 +41,20 @@ public sealed class TheHunt : CardModel, ICardDamageVariableProvider
             if (CombatState is not CombatState { IsProjection: true } &&
                 Owner.RunState.CurrentRoom is CombatRoom room)
             {
-                CardRarityOddsType oddsType = room.RoomType switch
+                if (Owner.RunState.GameMode == GameMode.Blitz)
                 {
-                    RoomType.Elite => CardRarityOddsType.EliteEncounter,
-                    RoomType.Boss => CardRarityOddsType.BossEncounter,
-                    _ => CardRarityOddsType.RegularEncounter,
-                };
-                room.QueueExtraReward(Owner, new CardReward(Owner, oddsType, isFromCombat: false));
+                    room.QueueExtraReward(Owner, new CardReward(Owner, BlitzRunModel.GetCardRewardOptions(Owner, room.RoomType), 3));
+                }
+                else
+                {
+                    CardRarityOddsType oddsType = room.RoomType switch
+                    {
+                        RoomType.Elite => CardRarityOddsType.EliteEncounter,
+                        RoomType.Boss => CardRarityOddsType.BossEncounter,
+                        _ => CardRarityOddsType.RegularEncounter,
+                    };
+                    room.QueueExtraReward(Owner, new CardReward(Owner, oddsType, isFromCombat: false));
+                }
             }
             await PowerCmd.Apply<TheHuntPower>(CombatState!, Owner.Creature, 1m, Owner.Creature, this);
         }

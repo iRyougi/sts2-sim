@@ -68,6 +68,8 @@ public sealed partial class RunState : IRunState
 
     /// <summary>A10 终幕的第二个 Boss；非双 Boss 幕为 null。</summary>
     public EncounterDefinition? CurrentActSecondBossEncounter => _secondBossEncounter;
+    /// <summary>逐字对照 <c>ActModel.DominionBossEncounter</c>（<c>RoomSet.DominionBoss</c>）：有第二 Boss 时取第二 Boss。</summary>
+    public EncounterDefinition? CurrentActDominionBossEncounter => _secondBossEncounter ?? _bossEncounter;
     private int _bossEncountersVisited;
     internal int BossEncountersVisited => _bossEncountersVisited;
     private int _eventsVisited;

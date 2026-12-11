@@ -46,8 +46,7 @@ public sealed class Fabricator : MonsterModel
     private Task Disintegrate(IReadOnlyList<Creature> targets) => DamageCmd.Attack(DisintegrateDamage).FromMonster(this).Execute();
     private async Task Spawn(params Type[] choices)
     {
-        ICombatState combatState = Creature.CombatState!;
-        if (!combatState.IsLiveCombat()) return;
+        if (Creature.IsDead || Creature.CombatState is not { } combatState || !combatState.IsLiveCombat()) return;
         int livingTeammates = combatState.Enemies.Count(
             enemy => enemy.IsAlive && !ReferenceEquals(enemy, Creature));
         string? slotName = GetNextSlot();

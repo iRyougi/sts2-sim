@@ -3,7 +3,7 @@ using Sts2Sim.Core.Entities.Cards;
 
 namespace Sts2Sim.Core.Models.Cards;
 
-/// <summary>原版 <c>Sow</c>：1 费、保留，对所有敌人造成 8（升级 11）伤害。</summary>
+/// <summary>原版 <c>Sow</c>：2 费、保留，对所有敌人造成 12（升级 16）伤害。</summary>
 public sealed class Sow : CardModel, ICardChoiceBaseValueProvider, ICardDamageVariableProvider
 {
     public override CardType Type => CardType.Attack;
@@ -12,11 +12,11 @@ public sealed class Sow : CardModel, ICardChoiceBaseValueProvider, ICardDamageVa
 
     public override TargetType TargetType => TargetType.AllEnemies;
 
-    protected override int CanonicalEnergyCost => 1;
+    protected override int CanonicalEnergyCost => 2;
 
     protected override IReadOnlyCollection<CardKeyword> CanonicalKeywords => [CardKeyword.Retain];
 
-    private decimal Damage => IsUpgraded ? 11m : 8m;
+    private decimal Damage => IsUpgraded ? 16m : 12m;
 
     public CardChoiceBaseValues? CardChoiceBaseValues => new(Damage: (double)Damage);
 

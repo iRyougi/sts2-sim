@@ -4,7 +4,7 @@ using Sts2Sim.Core.Entities.Cards;
 
 namespace Sts2Sim.Core.Models.Cards;
 
-/// <summary>原版 <c>DeathMarch</c>：1 费攻击，造成 8（升级 9）+ 本回合持有者在抽牌阶段以外抽到的牌数 × 4（升级 6）。</summary>
+/// <summary>原版 <c>DeathMarch</c>：0 费攻击，造成 4（升级 6）+ 本回合持有者在抽牌阶段以外抽到的牌数 × 4（升级 6）。</summary>
 public sealed class DeathMarch : CardModel, ICardChoiceBaseValueProvider, ICardDamageVariableProvider
 {
     public override CardType Type => CardType.Attack;
@@ -13,9 +13,9 @@ public sealed class DeathMarch : CardModel, ICardChoiceBaseValueProvider, ICardD
 
     public override TargetType TargetType => TargetType.AnyEnemy;
 
-    protected override int CanonicalEnergyCost => 1;
+    protected override int CanonicalEnergyCost => 0;
 
-    private decimal CalculationBase => IsUpgraded ? 9m : 8m;
+    private decimal CalculationBase => IsUpgraded ? 6m : 4m;
 
     private decimal ExtraDamage => IsUpgraded ? 6m : 4m;
 

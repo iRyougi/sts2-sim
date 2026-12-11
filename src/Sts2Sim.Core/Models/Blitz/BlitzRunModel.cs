@@ -96,7 +96,7 @@ public sealed class BlitzRunModel : RunModel
         switch (roomType)
         {
             case RoomType.Monster:
-                rewards.Add(new CardReward(player, GetCardRewardOptions(player, CardRarity.Common), 3));
+                rewards.Add(new CardReward(player, GetCardRewardOptions(player, roomType), 3));
                 if (!isWeakEncounter)
                 {
                     rewards.Add(new PotionReward(player));
@@ -104,13 +104,13 @@ public sealed class BlitzRunModel : RunModel
                 return true;
 
             case RoomType.Elite:
-                rewards.Add(new CardReward(player, GetCardRewardOptions(player, CardRarity.Uncommon), 3));
+                rewards.Add(new CardReward(player, GetCardRewardOptions(player, roomType), 3));
                 rewards.Add(new RelicReward(player));
                 rewards.Add(new RelicReward(player));
                 return true;
 
             case RoomType.Boss when currentActIndex < 2:
-                rewards.Add(new CardReward(player, GetCardRewardOptions(player, CardRarity.Rare), 3));
+                rewards.Add(new CardReward(player, GetCardRewardOptions(player, roomType), 3));
                 rewards.Add(new PotionReward(player));
                 return true;
 
@@ -120,13 +120,22 @@ public sealed class BlitzRunModel : RunModel
     }
 
     /// <summary>
-    /// Blitz 的战斗选牌奖励使用固定稀有度且不做随机升级检定，通过 IsFromCombat 在第 2/3 幕后期强化。
+    /// Blitz 的战斗选牌奖励按房型映射固定稀有度且不做随机升级检定，通过 IsFromCombat 在第 2/3 幕后期强化。
     /// </summary>
-    public static CardCreationOptions GetCardRewardOptions(Player player, CardRarity rarity) =>
-        CardCreationOptions.ForNonCombatWithUniformOdds(
+    public static CardCreationOptions GetCardRewardOptions(Player player, RoomType roomType)
+    {
+        CardRarity rarity = roomType switch
+        {
+            RoomType.Monster => CardRarity.Common,
+            RoomType.Elite => CardRarity.Uncommon,
+            RoomType.Boss => CardRarity.Rare,
+            _ => throw new ArgumentOutOfRangeException(nameof(roomType), roomType, null),
+        };
+        return CardCreationOptions.ForNonCombatWithUniformOdds(
                 new CardPoolModel[] { player.Character.CardPool },
                 card => card.Rarity == rarity)
             .WithFlags(CardCreationFlags.NoUpgradeRoll | CardCreationFlags.IsFromCombat);
+    }
 
     private static void UpgradeOptionInPlace(List<CardModel> options, int index, Player player)
     {

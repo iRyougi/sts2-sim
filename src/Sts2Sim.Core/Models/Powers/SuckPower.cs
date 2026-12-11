@@ -20,7 +20,8 @@ public sealed class SuckPower : PowerModel
             return;
         }
 
-        int hitGroups = command.Results.Count(results => results.Any(result => result.UnblockedDamage > 0));
+        int hitGroups = command.Results.Count(results =>
+            results.Any(result => result is { UnblockedDamage: > 0, Receiver: { IsPet: false } }));
         if (hitGroups > 0)
         {
             await PowerCmd.Apply<StrengthPower>(Owner.CombatState!, Owner, Amount * hitGroups, Owner, null);

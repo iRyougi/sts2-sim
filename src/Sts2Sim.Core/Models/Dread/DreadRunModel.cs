@@ -82,7 +82,7 @@ public sealed class DreadRunModel : RunModel
             return;
         }
 
-        EncounterDefinition? bossEncounter = runState.CurrentActSecondBossEncounter ?? runState.CurrentActBossEncounter;
+        EncounterDefinition? bossEncounter = runState.CurrentActDominionBossEncounter;
         DominionModel? canonical = bossEncounter?.GetDominion();
         runState.SetDominion(canonical);
     }

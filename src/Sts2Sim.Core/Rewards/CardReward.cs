@@ -117,6 +117,13 @@ public sealed class CardReward : Reward
         }
         else if (_creationOptions is not null)
         {
+            if (Player.PlayerRng.UsesSemanticKeys)
+            {
+                ConfigureRngOverrideIfMissing(
+                    Player.PlayerRng.ForCurrentScopeOrSemanticKey(
+                        PlayerRngType.Rewards,
+                        $"{Player.CurrentSemanticLocationKey}/reward/slot=card/source={_creationOptions.Source}"));
+            }
             Options = CardFactory.CreateForReward(Player, _optionCount, _creationOptions);
         }
         else

@@ -260,8 +260,8 @@ public sealed class FoolCrossColorTests : IDisposable
                     await combat.Engine.PlayCardAsync(sPlayer, AddToPile<Splash>(sPlayer, PileType.Hand), null);
                     splashSignatures.Add(string.Join("/", capture.LastCandidates.Select(c => c.Id.Entry)));
                 }
-                // v0.115.0 (#1153): SteadyCadence changed from Attack to Skill, shrinking the cross-color Attack pool by 1.
-                Assert.Equal("NAIL/ARROW_STAB/THE_SCYTHE | WAH_SYMPHONY/FETCH/CINDER | ANGER/STOMP/VEILPIERCER | BLOSSOM_SHOT/TIMES_UP/KINGLY_KICK", string.Join(" | ", splashSignatures));
+                // v0.115.0 (#1153 + #1154): SteadyCadence and Fear both changed from Attack to Skill, shrinking the cross-color Attack pool by 2.
+                Assert.Equal("RHYTHM_STRIKE/ARROW_STAB/HYPERBEAM | GUNK_UP/HELIX_DRILL/PUNCH_OF_JOY | PHOTON_CUT/HEGEMONY/DISLIKE_YOU | NAIL/ADAPTIVE_STRIKE/BEAM_CELL", string.Join(" | ", splashSignatures));
 
                 // Orobas SeaGlass enumerates all 6 playable characters including Fool and can select FoolCardPool.
                 var orobasCanonical = (Orobas)ModelDb.Event<Orobas>().MutableClone();

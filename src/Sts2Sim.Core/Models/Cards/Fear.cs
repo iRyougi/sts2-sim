@@ -4,10 +4,10 @@ using Sts2Sim.Core.Models.Powers;
 
 namespace Sts2Sim.Core.Models.Cards;
 
-/// <summary>原版 <c>Fear</c>：虚无，造成 7（升级 8）伤害，再施加 1（升级 2）易伤。</summary>
-public sealed class Fear : CardModel, ICardChoiceBaseValueProvider, ICardDamageVariableProvider
+/// <summary>原版 <c>Fear</c>：1 费技能、虚无，对目标施加 2（升级 3）易伤。</summary>
+public sealed class Fear : CardModel, ICardChoiceBaseValueProvider
 {
-    public override CardType Type => CardType.Attack;
+    public override CardType Type => CardType.Skill;
 
     public override CardRarity Rarity => CardRarity.Common;
 
@@ -17,22 +17,13 @@ public sealed class Fear : CardModel, ICardChoiceBaseValueProvider, ICardDamageV
 
     protected override IReadOnlyCollection<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal];
 
-    private decimal Damage => IsUpgraded ? 8m : 7m;
+    private decimal Vulnerable => IsUpgraded ? 3m : 2m;
 
-    private decimal Vulnerable => IsUpgraded ? 2m : 1m;
-
-    public CardChoiceBaseValues? CardChoiceBaseValues => new(Damage: (double)Damage);
-
-    public bool TryGetThrashDamageVariable(out decimal amount)
-    {
-        amount = Damage;
-        return true;
-    }
+    public CardChoiceBaseValues? CardChoiceBaseValues => new();
 
     protected override async Task OnPlay(CardPlay cardPlay)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
-        await DamageCmd.Attack(Damage).FromCard(this, cardPlay).Targeting(cardPlay.Target).Execute();
         await PowerCmd.Apply<VulnerablePower>(CombatState!, cardPlay.Target, Vulnerable, Owner.Creature, this);
     }
 }

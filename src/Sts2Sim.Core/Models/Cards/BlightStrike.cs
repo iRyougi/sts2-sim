@@ -4,7 +4,7 @@ using Sts2Sim.Core.Models.Powers;
 
 namespace Sts2Sim.Core.Models.Cards;
 
-/// <summary>原版 <c>BlightStrike</c>：1 费攻击，造成 8（升级 10），再给目标施加等于本次攻击总伤害（含被格挡部分）的灾厄。</summary>
+/// <summary>原版 <c>BlightStrike</c>：1 费攻击，造成 9（升级 11），再给目标施加等于本次攻击总伤害（含被格挡部分）的灾厄。</summary>
 public sealed class BlightStrike : CardModel, ICardChoiceBaseValueProvider, ICardDamageVariableProvider
 {
     public override CardType Type => CardType.Attack;
@@ -17,7 +17,7 @@ public sealed class BlightStrike : CardModel, ICardChoiceBaseValueProvider, ICar
 
     protected override IReadOnlyCollection<CardTag> CanonicalTags => [CardTag.Strike];
 
-    private decimal Damage => IsUpgraded ? 10m : 8m;
+    private decimal Damage => IsUpgraded ? 11m : 9m;
 
     public CardChoiceBaseValues? CardChoiceBaseValues => new(Damage: (double)Damage);
 

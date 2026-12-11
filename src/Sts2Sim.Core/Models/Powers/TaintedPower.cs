@@ -21,6 +21,6 @@ public sealed class TaintedPower : PowerModel
         CardPlay? cardPlay) =>
         ReferenceEquals(target, Owner) && props.IsPoweredAttack() ? Amount : 0m;
 
-    public override Task AfterSideTurnEnd(CombatSide side, IEnumerable<Creature> participants) =>
-        side == CombatSide.Enemy ? PowerCmd.Remove(this) : Task.CompletedTask;
+    public override Task BeforeSideTurnStart(CombatSide side, IReadOnlyList<Creature> participants) =>
+        participants.Contains(Owner) ? PowerCmd.Remove(this) : Task.CompletedTask;
 }

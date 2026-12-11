@@ -96,7 +96,7 @@ public sealed class GremlinMerc : MonsterModel
     }
     private async Task Steal()
     {
-        if (Creature.CombatState!.RunState.GameMode == Runs.GameMode.Blitz)
+        if (Creature.IsDead || Creature.CombatState is not { } combatState || combatState.RunState.GameMode == Runs.GameMode.Blitz)
         {
             return;
         }

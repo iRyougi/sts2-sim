@@ -420,9 +420,17 @@ public sealed class CombatRoom : AbstractRoom
     private IEnumerable<Reward> PendingExtraRewards(Player player)
     {
         if (!_pendingExtraRewards.TryGetValue(player, out List<Reward>? rewards)) yield break;
-        foreach (Reward reward in rewards)
+        for (int slot = 0; slot < rewards.Count; slot++)
         {
-            if (_unpopulatedExtraRewards.Remove(reward)) reward.Populate(Engine.State.RunState);
+            Reward reward = rewards[slot];
+            if (_unpopulatedExtraRewards.Remove(reward))
+            {
+                string semanticKey = $"{player.CurrentSemanticLocationKey}/combat_extra_reward" +
+                                     $"/slot={slot}/type={reward.GetType().Name}";
+                using IDisposable runRngScope = Engine.State.RunState.Rng.BeginSemanticScope(semanticKey);
+                using IDisposable playerRngScope = player.PlayerRng.BeginSemanticScope(semanticKey);
+                reward.Populate(Engine.State.RunState);
+            }
             yield return reward;
         }
     }
