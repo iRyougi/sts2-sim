@@ -6,7 +6,7 @@ namespace Sts2Sim.Core.Models.Cards;
 /// <summary>群体 Wah 攻击；若本回合打出过 Cho 或 Ki 则命中两次（原版 <c>WahBlast</c>）。</summary>
 public sealed class WahBlast : CardModel, ICardChoiceBaseValueProvider, ICardDamageVariableProvider
 {
-    protected override bool ShouldGlowGoldInternal => MelodyCmd.PlayedChoThisTurn(Owner) || MelodyCmd.PlayedKiThisTurn(Owner);
+    protected override bool ShouldGlowGoldInternal => MelodyCmd.HasChoMelody(Owner) || MelodyCmd.HasKiMelody(Owner);
 
     public override CardType Type => CardType.Attack;
     public override CardRarity Rarity => CardRarity.Uncommon;
@@ -19,7 +19,7 @@ public sealed class WahBlast : CardModel, ICardChoiceBaseValueProvider, ICardDam
 
     protected override async Task OnPlay(CardPlay cardPlay)
     {
-        int hitCount = MelodyCmd.PlayedChoThisTurn(Owner) || MelodyCmd.PlayedKiThisTurn(Owner) ? 2 : 1;
+        int hitCount = MelodyCmd.HasChoMelody(Owner) || MelodyCmd.HasKiMelody(Owner) ? 2 : 1;
         await DamageCmd.Attack(Damage).WithHitCount(hitCount).FromCard(this, cardPlay).TargetingAllOpponents(CombatState!).Execute();
     }
 }

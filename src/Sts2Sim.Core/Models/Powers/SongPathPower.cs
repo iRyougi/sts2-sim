@@ -5,7 +5,7 @@ using Sts2Sim.Core.ValueProps;
 
 namespace Sts2Sim.Core.Models.Powers;
 
-/// <summary>每回合首次打出 Cho 牌后获得格挡（原版 <c>SongPathPower</c>）。</summary>
+/// <summary>每次首次获得 Cho 旋律后获得格挡（v0.115.0 原版 <c>SongPathPower</c>）。</summary>
 public sealed class SongPathPower : PowerModel
 {
     public override PowerType Type => PowerType.Buff;
@@ -15,7 +15,7 @@ public sealed class SongPathPower : PowerModel
     {
         if (ReferenceEquals(cardPlay.Card.Owner, Owner.Player) &&
             cardPlay.Card.Tags.Contains(CardTag.Cho) &&
-            MelodyCmd.IsFirstPlayThisTurn(cardPlay, CardTag.Cho))
+            MelodyCmd.IsFirstPlayOfMelody(cardPlay, CardTag.Cho))
         {
             await CreatureCmd.GainBlock(Owner.CombatState!, Owner, Amount, ValueProp.Unpowered, null, null);
         }

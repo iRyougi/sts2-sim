@@ -4,7 +4,7 @@ using Sts2Sim.Core.ValueProps;
 
 namespace Sts2Sim.Core.Models.Cards;
 
-/// <summary>获得 4（升级 6）点格挡，每种本回合已打出的旋律再加 4（升级 6）点（原版 <c>HarmonicShield</c>）。</summary>
+/// <summary>每拥有一种旋律（加基础 1 次）分别获得 5（升级 7）点格挡（v0.115.0 原版 <c>HarmonicShield</c>）。</summary>
 public sealed class HarmonicShield : CardModel, ICardChoiceBaseValueProvider
 {
     public override bool GainsBlock => true;
@@ -12,13 +12,15 @@ public sealed class HarmonicShield : CardModel, ICardChoiceBaseValueProvider
     public override CardRarity Rarity => CardRarity.Uncommon;
     public override TargetType TargetType => TargetType.Self;
     protected override int CanonicalEnergyCost => 1;
-    private decimal BaseBlock => IsUpgraded ? 6m : 4m;
-    private decimal ExtraBlock => IsUpgraded ? 6m : 4m;
-    public CardChoiceBaseValues? CardChoiceBaseValues => new();
+    private decimal Block => IsUpgraded ? 7m : 5m;
+    public CardChoiceBaseValues? CardChoiceBaseValues => new(Block: (double)Block);
 
     protected override async Task OnPlay(CardPlay cardPlay)
     {
-        decimal block = BaseBlock + ExtraBlock * MelodyCmd.MelodiesThisTurn(Owner);
-        await CreatureCmd.GainBlock(CombatState!, Owner.Creature, block, ValueProp.Move, this, cardPlay);
+        int blockGains = 1 + MelodyCmd.MelodyCount(Owner);
+        for (int i = 0; i < blockGains; i++)
+        {
+            await CreatureCmd.GainBlock(CombatState!, Owner.Creature, Block, ValueProp.Move, this, cardPlay);
+        }
     }
 }

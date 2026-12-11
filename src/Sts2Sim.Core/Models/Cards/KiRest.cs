@@ -7,7 +7,7 @@ namespace Sts2Sim.Core.Models.Cards;
 /// <summary>下回合获得能量；若本回合打出过 Wah 或 Cho 则保留手牌（原版 <c>KiRest</c>）。</summary>
 public sealed class KiRest : CardModel, ICardChoiceBaseValueProvider
 {
-    protected override bool ShouldGlowGoldInternal => MelodyCmd.PlayedWahThisTurn(Owner) || MelodyCmd.PlayedChoThisTurn(Owner);
+    protected override bool ShouldGlowGoldInternal => MelodyCmd.HasWahMelody(Owner) || MelodyCmd.HasChoMelody(Owner);
 
     public override CardType Type => CardType.Skill;
     public override CardRarity Rarity => CardRarity.Uncommon;
@@ -20,7 +20,7 @@ public sealed class KiRest : CardModel, ICardChoiceBaseValueProvider
     protected override async Task OnPlay(CardPlay cardPlay)
     {
         await PowerCmd.Apply<EnergyNextTurnPower>(CombatState!, Owner.Creature, Energy, Owner.Creature, this);
-        if (MelodyCmd.PlayedWahThisTurn(Owner) || MelodyCmd.PlayedChoThisTurn(Owner))
+        if (MelodyCmd.HasWahMelody(Owner) || MelodyCmd.HasChoMelody(Owner))
         {
             await PowerCmd.Apply<RetainHandPower>(CombatState!, Owner.Creature, 1m, Owner.Creature, this);
         }

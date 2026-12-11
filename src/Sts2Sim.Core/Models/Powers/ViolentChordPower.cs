@@ -6,7 +6,7 @@ using Sts2Sim.Core.ValueProps;
 
 namespace Sts2Sim.Core.Models.Powers;
 
-/// <summary>每回合首次打出 Wah 牌后对全部可命中敌人造成伤害（原版 <c>ViolentChordPower</c>）。</summary>
+/// <summary>每次首次获得 Wah 旋律后对随机一名可命中敌人造成伤害（v0.115.0 原版 <c>ViolentChordPower</c>）。</summary>
 public sealed class ViolentChordPower : PowerModel
 {
     public override PowerType Type => PowerType.Buff;
@@ -16,13 +16,13 @@ public sealed class ViolentChordPower : PowerModel
     {
         if (ReferenceEquals(cardPlay.Card.Owner, Owner.Player) &&
             cardPlay.Card.Tags.Contains(CardTag.Wah) &&
-            MelodyCmd.IsFirstPlayThisTurn(cardPlay, CardTag.Wah) &&
+            MelodyCmd.IsFirstPlayOfMelody(cardPlay, CardTag.Wah) &&
             Owner.CombatState is { } combatState)
         {
-            Creature[] enemies = combatState.Enemies.Where(c => c.IsHittable).ToArray();
-            if (enemies.Length > 0)
+            Creature? target = Owner.Player!.RunState.Rng.CombatTargets.NextItem(combatState.HittableEnemies);
+            if (target is not null)
             {
-                await CreatureCmd.Damage(combatState, enemies, Amount, ValueProp.Unpowered, Owner, null, null);
+                await CreatureCmd.Damage(combatState, [target], Amount, ValueProp.Unpowered, Owner, null, null);
             }
         }
     }

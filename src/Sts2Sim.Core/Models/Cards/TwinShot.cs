@@ -4,7 +4,7 @@ using Sts2Sim.Core.Entities.Cards;
 
 namespace Sts2Sim.Core.Models.Cards;
 
-/// <summary>射出箭矢造成 7（升级 10）点伤害 2 次（v0.114.0 新增，原版 <c>TwinShot</c>；取代 RapidShot）。</summary>
+/// <summary>射出箭矢造成 8（升级 11）点伤害 2 次（v0.115.0 原版 <c>TwinShot</c>）。</summary>
 public sealed class TwinShot : CardModel, ICardChoiceBaseValueProvider, ICardDamageVariableProvider
 {
     private const int Hits = 2;
@@ -13,7 +13,7 @@ public sealed class TwinShot : CardModel, ICardChoiceBaseValueProvider, ICardDam
     public override TargetType TargetType => TargetType.AnyEnemy;
     protected override int CanonicalEnergyCost => 1;
     protected override IReadOnlyCollection<CardTag> CanonicalTags => [CardTag.Shoot];
-    private decimal Damage => IsUpgraded ? 10m : 7m;
+    private decimal Damage => IsUpgraded ? 11m : 8m;
     public CardChoiceBaseValues? CardChoiceBaseValues => new(Damage: (double)Damage);
     public bool TryGetThrashDamageVariable(out decimal amount) { amount = Damage; return true; }
 

@@ -11,7 +11,7 @@ public sealed class Lullaby : CardModel, ICardChoiceBaseValueProvider
     public override CardRarity Rarity => CardRarity.Rare;
     public override TargetType TargetType => TargetType.Self;
     protected override int CanonicalEnergyCost => 1;
-    private decimal PowerAmount => IsUpgraded ? 16m : 12m;
+    private decimal PowerAmount => IsUpgraded ? 20m : 16m;
     public CardChoiceBaseValues? CardChoiceBaseValues => new();
 
     protected override async Task OnPlay(CardPlay cardPlay)

@@ -114,19 +114,18 @@ internal static class CombatPrivateStateRegistry
         "GeneticAlgorithm._increase",
         // #929 G1: Fool arrow/shot state
         "ImpaledPower._arrowSources", "ImpaledPower._hitCounter",
-        // #929 G2: Bounce last-turn state and YahPower turn trigger flag
+        // #929 G2: Bounce last-turn state (YahPower per-turn flag removed in v0.115.0, #1153)
         "Bounce._lastFinishedPlayerTurn",
-        "YahPower._triggeredThisTurn",
-        // #929 G3: EncorePower and LullabyPower state
+        // #929 G3 / #1153: EncorePower and LullabyPower paid completions
         "EncorePower._cardsBeingPlayed", "EncorePower._numberOfCardsPlayedSinceApplied",
-        "LullabyPower._proccdThisTurn",
+        "LullabyPower._paidCompletions",
         // #929 G4: EnnuiPower state (MythicFormPower upgrade count removed in v0.114.0, #1109)
         "EnnuiPower._sadnessAmount",
         // #929 G5: ShowOff persistent scaling and ShowOffPower bound instance
         "ShowOff._currentAim", "ShowOff._increasedAim",
         "ShowOffPower._showOffInstance",
-        // #929 G7: ConductorsBaton turn trigger flag
-        "ConductorsBaton._triggeredThisTurn",
+        // #929 G7 / #1153: ConductorsBaton triggered melody completions
+        "ConductorsBaton._triggeredCompletions",
     ];
 
     private static readonly IReadOnlyDictionary<string, string> IgnoredFields =
@@ -189,6 +188,8 @@ internal static class CombatPrivateStateRegistry
         "AimPower._commandToModify", "AimPower._amountWhenAttackStarted",
         "StretchPower._cardPlay", "StretchPower._amountWhenCardStarted", "StretchPower._gaveBonusBlock",
         "QuietusPower._commandToModify",
+        "DislikeYouPower._commandToModify",
+        "ShowOffPower._shotSource", "ShowOffPower._shotCommand",
     ];
 
     private static readonly HashSet<string> DerivedFields =

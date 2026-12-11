@@ -28,6 +28,10 @@ public sealed class CardPlay
     /// <summary>Stable ordinal of this CardPlay among the player's starts in this turn.</summary>
     public int PlayOrdinal { get; init; }
 
+    /// <summary>Monotonic per-combat unique identifier for this CardPlay (never resets on turn cleanup;
+    /// allocated before re-entrant <c>BeforeCardPlayed</c> hooks in <see cref="CardModel"/>).</summary>
+    internal int CombatPlayId { get; set; }
+
     public bool IsFirstInSeries => PlayIndex == 0;
 
     public bool IsLastInSeries => PlayIndex == PlayCount - 1;

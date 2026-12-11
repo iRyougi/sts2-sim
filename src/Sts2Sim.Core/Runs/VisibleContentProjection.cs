@@ -245,7 +245,7 @@ public static partial class VisibleContentProjection
                 break;
             case ShowOff showOff:
                 values.Add(VisibleValue.Int("AimPower", showOff.CurrentAim));
-                values.Add(VisibleValue.Int("ShowOffPower", card.IsUpgraded ? 3 : 2));
+                values.Add(VisibleValue.Int("ShowOffPower", card.IsUpgraded ? 4 : 3));
                 break;
         }
         // Hand glow as the player sees it (NHandCardHolder.ShouldGlowGold / ShouldGlowRed): gold needs

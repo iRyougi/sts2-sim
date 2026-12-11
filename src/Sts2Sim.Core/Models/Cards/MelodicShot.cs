@@ -21,7 +21,7 @@ public sealed class MelodicShot : CardModel, ICardChoiceBaseValueProvider, ICard
     protected override async Task OnPlay(CardPlay cardPlay)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
-        int hitCount = 1 + MelodyCmd.MelodiesThisTurn(Owner);
+        int hitCount = 1 + MelodyCmd.MelodyCount(Owner);
         AttackCommand command = DamageCmd.Attack(Damage)
             .FromArrow()
             .FromCard(this, cardPlay)

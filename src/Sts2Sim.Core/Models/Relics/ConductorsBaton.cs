@@ -8,10 +8,10 @@ using Sts2Sim.Core.Models.Powers;
 
 namespace Sts2Sim.Core.Models.Relics;
 
-/// <summary>每回合首次集齐 3 种旋律时获得 ConductorsBatonPower（原版 <c>ConductorsBaton</c>）。</summary>
+/// <summary>每次集齐 Wah/Cho/Ki 三种旋律时获得 ConductorsBatonPower（v0.115.0 原版 <c>ConductorsBaton</c>）。</summary>
 public sealed class ConductorsBaton : RelicModel
 {
-    private bool _triggeredThisTurn;
+    private HashSet<int> _triggeredCompletions = new();
 
     public override RelicRarity Rarity => RelicRarity.Rare;
 
@@ -19,7 +19,7 @@ public sealed class ConductorsBaton : RelicModel
     {
         if (participants.Contains(Owner.Creature))
         {
-            _triggeredThisTurn = false;
+            _triggeredCompletions.Clear();
         }
 
         return Task.CompletedTask;
@@ -29,19 +29,37 @@ public sealed class ConductorsBaton : RelicModel
     {
         if (cardPlay.Card.Owner == Owner &&
             Owner.Creature.CombatState is { } combatState &&
-            combatState.IsLiveCombat() &&
-            !_triggeredThisTurn &&
-            MelodyCmd.MelodiesThisTurn(Owner) >= 3)
+            combatState.IsLiveCombat())
         {
-            _triggeredThisTurn = true;
-            Flash();
-            await PowerCmd.Apply<ConductorsBatonPower>(
-                combatState, Owner.Creature, 1m, Owner.Creature, cardSource: null);
+            int? completion = MelodyCmd.AllMelodiesCompletion(cardPlay);
+            if (completion.HasValue && _triggeredCompletions.Add(completion.Value))
+            {
+                Flash();
+                await PowerCmd.Apply<ConductorsBatonPower>(
+                    combatState, Owner.Creature, 1m, Owner.Creature, cardSource: null);
+            }
         }
+    }
+
+    protected override void DeepCloneFields()
+    {
+        base.DeepCloneFields();
+        _triggeredCompletions = new HashSet<int>(_triggeredCompletions);
     }
 
     internal override void AppendCombatStateDescription(
         ref CombatStateDescriptionBuilder builder,
-        CombatStateDescriptionContext context) =>
-        builder.Append(_triggeredThisTurn);
+        CombatStateDescriptionContext context)
+    {
+        builder.Append(_triggeredCompletions.Count);
+        if (_triggeredCompletions.Count > 0)
+        {
+            int[] sorted = _triggeredCompletions.ToArray();
+            Array.Sort(sorted);
+            for (int i = 0; i < sorted.Length; i++)
+            {
+                builder.Append(sorted[i]);
+            }
+        }
+    }
 }

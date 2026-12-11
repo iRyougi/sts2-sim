@@ -6,7 +6,7 @@ namespace Sts2Sim.Core.Models.Cards;
 
 public sealed class Nail : CardModel, ICardChoiceBaseValueProvider, ICardDamageVariableProvider
 {
-    private decimal Damage => IsUpgraded ? 25m : 20m;
+    private decimal Damage => IsUpgraded ? 30m : 25m;
     private decimal Power => IsUpgraded ? 3m : 2m;
 
     public override CardType Type => CardType.Attack;

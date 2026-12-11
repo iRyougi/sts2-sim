@@ -1335,6 +1335,9 @@ public abstract class CardModel : AbstractModel, ICombatStateDescriptionContribu
                     break;
                 }
 
+                int combatPlayId = combatState is CombatState concreteForPlayId
+                    ? concreteForPlayId.SemanticHistory.AllocateCardPlayId()
+                    : 0;
                 var cardPlay = new CardPlay
                 {
                     Card = this,
@@ -1346,6 +1349,7 @@ public abstract class CardModel : AbstractModel, ICombatStateDescriptionContribu
                     PlayIndex = playIndex,
                     PlayCount = playCount,
                     PlayOrdinal = playerCombatState.CardPlaysStartedThisTurn + 1,
+                    CombatPlayId = combatPlayId,
                 };
                 firstPlay ??= cardPlay;
                 await Hook.BeforeCardPlayed(combatState, cardPlay);

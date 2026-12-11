@@ -10,7 +10,7 @@ public sealed class Simpleton : CardModel, ICardChoiceBaseValueProvider
     public override CardType Type => CardType.Power;
     public override CardRarity Rarity => CardRarity.Rare;
     public override TargetType TargetType => TargetType.Self;
-    protected override int CanonicalEnergyCost => 2;
+    protected override int CanonicalEnergyCost => 1;
     public CardChoiceBaseValues? CardChoiceBaseValues => new();
 
     protected override async Task OnPlay(CardPlay cardPlay)

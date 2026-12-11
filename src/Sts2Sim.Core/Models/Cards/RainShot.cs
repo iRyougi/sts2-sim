@@ -55,6 +55,8 @@ public sealed class RainShot : CardModel, ICardChoiceBaseValueProvider, ICardDam
                 await PowerCmd.Remove(aim);
             if (Owner.Creature.GetPower<QuietusPower>() is { } quietus)
                 await PowerCmd.Remove(quietus);
+            if (cardPlay.Target.GetPower<DislikeYouPower>() is { } dislikeYou)
+                await PowerCmd.Remove(dislikeYou);
             DamageResult? first = results.FirstOrDefault();
             if (first is not null)
             {

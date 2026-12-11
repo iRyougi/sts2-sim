@@ -13,7 +13,7 @@ public sealed class EpicRetrieval : CardModel, ICardChoiceBaseValueProvider, ICa
     public override CardRarity Rarity => CardRarity.Uncommon;
     public override TargetType TargetType => TargetType.AnyEnemy;
     protected override int CanonicalEnergyCost => 2;
-    private decimal Damage => IsUpgraded ? 20m : 15m;
+    private decimal Damage => IsUpgraded ? 21m : 16m;
     private int Energy => IsUpgraded ? 4 : 3;
     public CardChoiceBaseValues? CardChoiceBaseValues => new(Damage: (double)Damage, Energy: Energy);
     public bool TryGetThrashDamageVariable(out decimal amount) { amount = Damage; return true; }

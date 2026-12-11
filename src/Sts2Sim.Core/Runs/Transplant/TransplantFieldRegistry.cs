@@ -77,10 +77,9 @@ public static class TransplantFieldRegistry
     ];
     private static readonly HashSet<string> CombatOnlyPowerFields =
     [
-        "YahPower._triggeredThisTurn",
         "EncorePower._cardsBeingPlayed",
         "EncorePower._numberOfCardsPlayedSinceApplied",
-        "LullabyPower._proccdThisTurn",
+        "LullabyPower._paidCompletions",
         "EnnuiPower._sadnessAmount",
         "ShowOffPower._showOffInstance",
     ];
@@ -124,9 +123,9 @@ public static class TransplantFieldRegistry
                     (fieldClass, reason) = (TransplantFieldClass.Snapshot,
                         "Host exports the unsaved live coordinate explicitly at combat entry.");
                 // Native ConductorsBaton has no combat-start or combat-end hook: only BeforeSideTurnStart for the
-                // owner's side clears the flag, which runs at the first player turn of the next combat before any
+                // owner's side clears the completion set, which runs at the first player turn of the next combat before any
                 // card can be played.
-                if (type.Name == "ConductorsBaton" && field.Name == "_triggeredThisTurn")
+                if (type.Name == "ConductorsBaton" && field.Name == "_triggeredCompletions")
                     (fieldClass, reason) = (TransplantFieldClass.ResetAtCombatStart,
                         "Native has no combat boundary hook; BeforeSideTurnStart at the next combat's first player turn clears it before any card play.");
                 // Native Fetch queries this combat's CardPlayFinished history. These simulator

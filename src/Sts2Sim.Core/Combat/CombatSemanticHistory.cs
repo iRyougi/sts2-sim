@@ -27,12 +27,23 @@ public sealed class CombatSemanticHistory
         BoundAfflicted,
     }
 
+    internal const byte WahBit = 1;
+    internal const byte ChoBit = 2;
+    internal const byte KiBit = 4;
+    internal const byte AllMelodiesMask = WahBit | ChoBit | KiBit;
+
+    internal readonly record struct MelodyWalkResult(byte HeldMask, int Resets, bool ReachedPlay);
+
     private readonly List<ExhaustEntry> _exhausts = [];
     private readonly List<BlockGainEntry> _cardBlockGains = [];
     private readonly List<OrbChannelEntry> _orbChannels = [];
     private readonly List<EnergySpentEntry> _energySpent = [];
     private readonly List<CardDrawnEntry> _cardDrawn = [];
     private readonly List<ActorEventEntry> _actorEvents = [];
+    private readonly List<MelodyTimelineEntry> _melodyTimeline = [];
+    private int _nextCardPlayId;
+
+    internal int AllocateCardPlayId() => ++_nextCardPlayId;
 
     internal void Record(CombatState state, ActorEvent kind, Player actor) =>
         _actorEvents.Add(new ActorEventEntry(kind, CaptureTurnKey(state), PlayerIndex(state, actor)));
@@ -87,6 +98,70 @@ public sealed class CombatSemanticHistory
     {
         _cardDrawn.Add(new CardDrawnEntry(
             CaptureTurnKey(state), PlayerIndex(state, card.Owner), card.Type, fromHandDraw));
+    }
+
+    internal static byte MelodyMaskOf(CardModel card)
+    {
+        byte mask = 0;
+        if (card.Tags.Contains(CardTag.Wah)) mask |= WahBit;
+        if (card.Tags.Contains(CardTag.Cho)) mask |= ChoBit;
+        if (card.Tags.Contains(CardTag.Ki)) mask |= KiBit;
+        return mask;
+    }
+
+    internal void RecordMelodyCardPlayStarted(CombatState state, CardPlay cardPlay)
+    {
+        int playId = cardPlay.CombatPlayId;
+        if (playId == 0)
+        {
+            playId = AllocateCardPlayId();
+            cardPlay.CombatPlayId = playId;
+        }
+        _melodyTimeline.Add(new MelodyTimelineEntry(
+            CaptureTurnKey(state),
+            PlayerIndex(state, cardPlay.Player),
+            playId,
+            MelodyMaskOf(cardPlay.Card),
+            IsReset: false));
+    }
+
+    internal void RecordMelodiesLost(CombatState state, Player player)
+    {
+        _melodyTimeline.Add(new MelodyTimelineEntry(
+            CaptureTurnKey(state),
+            PlayerIndex(state, player),
+            CombatPlayId: 0,
+            MelodyMask: 0,
+            IsReset: true));
+    }
+
+    internal MelodyWalkResult WalkMelodyThisTurn(CombatState state, Player player, CardPlay? stopAt)
+    {
+        int actorIndex = PlayerIndex(state, player);
+        byte held = 0;
+        int resets = 0;
+        int stopPlayId = stopAt?.CombatPlayId ?? 0;
+        for (int i = 0; i < _melodyTimeline.Count; i++)
+        {
+            MelodyTimelineEntry entry = _melodyTimeline[i];
+            if (entry.ActorIndex != actorIndex || !entry.Turn.HappenedThisTurn(state))
+                continue;
+            if (entry.IsReset)
+            {
+                held = 0;
+                resets++;
+            }
+            else
+            {
+                if (stopAt is not null && stopPlayId != 0 && entry.CombatPlayId == stopPlayId)
+                {
+                    return new MelodyWalkResult(held, resets, ReachedPlay: true);
+                }
+                held |= entry.MelodyMask;
+            }
+        }
+
+        return new MelodyWalkResult(held, resets, ReachedPlay: false);
     }
 
     public int SumEnergySpentThisTurn(CombatState state, Player actor)
@@ -152,6 +227,8 @@ public sealed class CombatSemanticHistory
         CopyEntries(_energySpent, clone._energySpent, static e => e with { Turn = e.Turn.Copy() });
         CopyEntries(_cardDrawn, clone._cardDrawn, static e => e with { Turn = e.Turn.Copy() });
         CopyEntries(_actorEvents, clone._actorEvents, static e => e with { Turn = e.Turn.Copy() });
+        CopyEntries(_melodyTimeline, clone._melodyTimeline, static e => e with { Turn = e.Turn.Copy() });
+        clone._nextCardPlayId = _nextCardPlayId;
         return clone;
     }
 
@@ -217,6 +294,30 @@ public sealed class CombatSemanticHistory
             entry.Turn.Append(ref builder);
             builder.Append(entry.ActorIndex);
         }
+        builder.Append(_nextCardPlayId);
+    }
+
+    internal void AppendMelodyTimelineForPlayer(
+        ref CombatStateDescriptionBuilder builder, CombatState state, Player player)
+    {
+        int actorIndex = PlayerIndex(state, player);
+        int count = 0;
+        for (int i = 0; i < _melodyTimeline.Count; i++)
+        {
+            if (_melodyTimeline[i].ActorIndex == actorIndex)
+                count++;
+        }
+        builder.Append(count);
+        for (int i = 0; i < _melodyTimeline.Count; i++)
+        {
+            MelodyTimelineEntry entry = _melodyTimeline[i];
+            if (entry.ActorIndex != actorIndex)
+                continue;
+            entry.Turn.Append(ref builder);
+            builder.Append(entry.CombatPlayId);
+            builder.Append(entry.MelodyMask);
+            builder.Append(entry.IsReset);
+        }
     }
 
     private static int PlayerIndex(CombatState state, Player player)
@@ -259,6 +360,9 @@ public sealed class CombatSemanticHistory
         TurnKey Turn, int ActorIndex, CardType CardType, bool FromHandDraw);
 
     private readonly record struct ActorEventEntry(ActorEvent Kind, TurnKey Turn, int ActorIndex);
+
+    private readonly record struct MelodyTimelineEntry(
+        TurnKey Turn, int ActorIndex, int CombatPlayId, byte MelodyMask, bool IsReset);
 
     private readonly record struct TurnKey(
         int RoundNumber, CombatSide Side, int PlayerCount, int? Player0TurnNumber, int?[]? ExtraPlayerTurnNumbers)

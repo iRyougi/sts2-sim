@@ -69,18 +69,22 @@ public sealed class FoolMelodyCardsTests : IDisposable
                 foreach (CardModel c in pcs.Hand.Cards.ToList())
                     CardPileCmd.Remove(c);
 
-                // v0.114.0 TunePower: the first Ki play this turn upgrades Amount random upgradable hand cards (CombatCardSelection).
+                // v0.115.0 TunePower: cost 2, applies 8 (upgraded 11) TunePower; first Ki grants AimPower without RNG upgrade.
                 Tune tune = AddToPile<Tune>(player, PileType.Hand);
                 int energyBeforeTune = pcs.Energy;
                 await room.Engine.PlayCardAsync(player, tune, null);
-                Assert.Equal(energyBeforeTune - 1, pcs.Energy);
-                Assert.Equal(1, player.Creature.GetPower<TunePower>()?.Amount ?? 0);
-                StrikeFool tuned = AddToPile<StrikeFool>(player, PileType.Hand);
+                Assert.Equal(energyBeforeTune - 2, pcs.Energy);
+                Assert.Equal(8, player.Creature.GetPower<TunePower>()?.Amount ?? 0);
+                int cardSelectionCounterBeforeKi = run.Rng.CombatCardSelection.Counter;
+                StrikeFool notUpgradedByTune = AddToPile<StrikeFool>(player, PileType.Hand);
                 await room.Engine.PlayCardAsync(player, AddToPile<KiWhip>(player, PileType.Hand), enemy);
-                Assert.True(tuned.IsUpgraded);
+                Assert.False(notUpgradedByTune.IsUpgraded);
+                Assert.Equal(cardSelectionCounterBeforeKi, run.Rng.CombatCardSelection.Counter);
+                Assert.Equal(8, player.Creature.GetPower<AimPower>()?.Amount ?? 0);
                 StrikeFool notTuned = AddToPile<StrikeFool>(player, PileType.Hand);
                 await room.Engine.PlayCardAsync(player, AddToPile<KiWhip>(player, PileType.Hand), enemy);
                 Assert.False(notTuned.IsUpgraded);
+                Assert.Equal(8, player.Creature.GetPower<AimPower>()?.Amount ?? 0);
                 for (int i = 0; i < 6; i++)
                     AddToPile<DefendFool>(player, PileType.Draw);
 
@@ -132,8 +136,8 @@ public sealed class FoolMelodyCardsTests : IDisposable
 
                 int hpBeforeCoda = enemy.CurrentHp;
                 await room.Engine.PlayCardAsync(player, coda, enemy);
-                // WahTouch applied VulnerablePower on enemy, so Coda's 40 damage deals 60.
-                Assert.Equal(60, hpBeforeCoda - enemy.CurrentHp);
+                // v0.115.0 Coda: 45 base damage x 1.5 (Vulnerable from WahTouch) = 67.
+                Assert.Equal(67, hpBeforeCoda - enemy.CurrentHp);
                 break;
 
             case "encore_limit_and_turn_end_removal":
@@ -142,7 +146,7 @@ public sealed class FoolMelodyCardsTests : IDisposable
                 for (int i = 0; i < 4; i++)
                     AddToPile<DefendFool>(player, PileType.Draw);
 
-                // v0.114.0 WahChoKi (2 cost): 8 Damage then 8 Block, draws 1, and completes all 3 melodies for SteadyCadence (10 Damage + 3 Draw).
+                // WahChoKi (2 cost): 8 Damage then 8 Block, draws 1, completes all 3 melodies.
                 int hpBeforeWahChoKi = enemy.CurrentHp;
                 int energyBeforeWahChoKi = pcs.Energy;
                 await room.Engine.PlayCardAsync(player, AddToPile<WahChoKi>(player, PileType.Hand), enemy);
@@ -150,12 +154,26 @@ public sealed class FoolMelodyCardsTests : IDisposable
                 Assert.Equal(8, player.Creature.Block);
                 Assert.Equal(8, hpBeforeWahChoKi - enemy.CurrentHp);
                 Assert.Single(pcs.Hand.Cards);
-                Assert.Equal(3, MelodyCmd.MelodiesThisTurn(player));
+                Assert.Equal(3, MelodyCmd.MelodyCount(player));
 
+                // v0.115.0 SteadyCadence: 0-cost Skill with Exhaust (removed on upgrade), draws MelodyCount (3) then LoseAll!
+                SteadyCadence cadence = AddToPile<SteadyCadence>(player, PileType.Hand);
+                Assert.Equal(CardType.Skill, cadence.Type);
+                Assert.Equal(0, cadence.EnergyCost);
+                Assert.Contains(CardKeyword.Exhaust, cadence.Keywords);
+                int energyBeforeCadence = pcs.Energy;
                 int hpBeforeCadence = enemy.CurrentHp;
-                await room.Engine.PlayCardAsync(player, AddToPile<SteadyCadence>(player, PileType.Hand), enemy);
-                Assert.Equal(10, hpBeforeCadence - enemy.CurrentHp);
+                await room.Engine.PlayCardAsync(player, cadence, null);
+                Assert.Equal(energyBeforeCadence, pcs.Energy);
+                Assert.Equal(hpBeforeCadence, enemy.CurrentHp);
                 Assert.Equal(4, pcs.Hand.Cards.Count);
+                Assert.Equal(PileType.Exhaust, cadence.Pile?.Type);
+                Assert.Equal(0, MelodyCmd.MelodyCount(player));
+
+                SteadyCadence upgradedCadence = AddToPile<SteadyCadence>(player, PileType.Hand);
+                upgradedCadence.Upgrade();
+                Assert.DoesNotContain(CardKeyword.Exhaust, upgradedCadence.Keywords);
+                CardPileCmd.Remove(upgradedCadence);
 
                 for (int i = 0; i < 6; i++)
                     AddToPile<DefendFool>(player, PileType.Draw);
@@ -211,26 +229,94 @@ public sealed class FoolMelodyCardsTests : IDisposable
                 AddToPile<DefendFool>(player, PileType.Draw);
                 await room.Engine.PlayCardAsync(player, AddToPile<Lullaby>(player, PileType.Hand), null);
                 await room.Engine.PlayCardAsync(player, AddToPile<SongPath>(player, PileType.Hand), null);
-                await room.Engine.PlayCardAsync(player, AddToPile<ViolentChord>(player, PileType.Hand), null);
+                ViolentChord vcCard = AddToPile<ViolentChord>(player, PileType.Hand);
+                Assert.Equal(0, vcCard.EnergyCost);
+                await room.Engine.PlayCardAsync(player, vcCard, null);
                 await room.Engine.PlayCardAsync(player, AddToPile<Motif>(player, PileType.Hand), null);
 
-                // First Wah triggers ViolentChord (v0.114.0: 7 AoE) + Motif draw 1.
+                // v0.115.0 ViolentChord: first Wah consumes CombatTargets RNG and deals 7 Unpowered damage to 1 random enemy.
+                int targetsCounterBefore = run.Rng.CombatTargets.Counter;
+                int enemy1Before = state.Enemies[0].CurrentHp;
                 int enemy2Before = state.Enemies[1].CurrentHp;
                 await room.Engine.PlayCardAsync(player, AddToPile<WahTouch>(player, PileType.Hand), enemy);
-                Assert.Equal(7, enemy2Before - state.Enemies[1].CurrentHp);
+                Assert.Equal(targetsCounterBefore + 1, run.Rng.CombatTargets.Counter);
+                int e1Loss = enemy1Before - state.Enemies[0].CurrentHp;
+                int e2Loss = enemy2Before - state.Enemies[1].CurrentHp;
+                // WahTouch deals 6 to enemy[0]; ViolentChord adds 7 to either enemy[0] or enemy[1].
+                Assert.Equal(6 + 7, e1Loss + e2Loss);
+                Assert.True((e1Loss == 13 && e2Loss == 0) || (e1Loss == 6 && e2Loss == 7));
 
-                // KiVerse doubles next melody card play count (ChoKi gives 8 Block twice + triggers SongPath 5 + Lullaby 20!).
+                // KiVerse doubles next melody card play count (ChoKi gives 8 Block twice + SongPath 4 + Lullaby 16!).
                 await room.Engine.PlayCardAsync(player, AddToPile<KiVerse>(player, PileType.Hand), null);
                 int blockBefore = player.Creature.Block;
                 await room.Engine.PlayCardAsync(player, AddToPile<ChoKi>(player, PileType.Hand), null);
-                // ChoKi (Cho counts for KiVerse) replays twice (8+8=16 Block) + SongPath (v0.114.0: 4) + Lullaby (v0.114.0: 12).
-                Assert.Equal(16 + 4 + 12, player.Creature.Block - blockBefore);
+                // ChoKi (Cho counts for KiVerse) replays twice (8+8=16 Block) + SongPath (4) + Lullaby (v0.115.0: 16).
+                Assert.Equal(16 + 4 + 16, player.Creature.Block - blockBefore);
                 Assert.Empty(player.Creature.Powers.OfType<KiVersePower>());
 
-                // v0.114.0 KiVerse no longer replays a Ki-only card.
+                // v0.115.0 SteadyCadence LoseAll resets melodies so a second completion in the SAME turn pays LullabyPower (+16) again!
+                await room.Engine.PlayCardAsync(player, AddToPile<SteadyCadence>(player, PileType.Hand), null);
+                int blockBeforeSecondCompletion = player.Creature.Block;
+                await room.Engine.PlayCardAsync(player, AddToPile<WahChoKi>(player, PileType.Hand), enemy);
+                // WahChoKi (8 Block) + SongPath (4) + Lullaby second completion (16) = 28.
+                Assert.Equal(8 + 4 + 16, player.Creature.Block - blockBeforeSecondCompletion);
+
+                // v0.114.0 KiVerse does not replay Ki-only cards; v0.115.0 KiVersePower persists across turn end!
                 await room.Engine.PlayCardAsync(player, AddToPile<KiVerse>(player, PileType.Hand), null);
                 await room.Engine.PlayCardAsync(player, AddToPile<KiWhip>(player, PileType.Hand), enemy);
                 Assert.Equal(1, player.Creature.GetPower<KiVersePower>()?.Amount ?? 0);
+                for (int i = 0; i < 6; i++)
+                    AddToPile<DefendFool>(player, PileType.Draw);
+                await room.Engine.EndPlayerTurnAsync();
+                Assert.Equal(1, player.Creature.GetPower<KiVersePower>()?.Amount ?? 0);
+
+                // Regression (#1157 review): turn-end autoplays (DarkEmbrace + Hellraiser after CardPlaysStartedThisTurn
+                // resets to 0) must not collide with earlier PlayOrdinals in the same TurnKey and falsely trigger Lullaby.
+                foreach (PowerModel p in player.Creature.Powers.ToList())
+                    await PowerCmd.Remove(p);
+                foreach (CardModel c in pcs.Hand.Cards.ToList())
+                    CardPileCmd.Remove(c);
+                foreach (CardModel c in pcs.DrawPile.Cards.ToList())
+                    CardPileCmd.Remove(c);
+                foreach (CardModel c in pcs.DiscardPile.Cards.ToList())
+                    CardPileCmd.Remove(c);
+                pcs.Energy = 20;
+                player.Creature.LoseBlockInternal(player.Creature.Block);
+                foreach (Creature e in state.Enemies)
+                {
+                    foreach (PowerModel ep in e.Powers.ToList())
+                        await PowerCmd.Remove(ep);
+                    e.SetMaxHpInternal(400);
+                    e.SetCurrentHpInternal(400);
+                }
+                // Play WahChoKi (ordinal 1) -> SteadyCadence (ordinal 2, LoseAll clears all 3 melodies) -> Lullaby (after clear).
+                await room.Engine.PlayCardAsync(player, AddToPile<WahChoKi>(player, PileType.Hand), enemy);
+                await room.Engine.PlayCardAsync(player, AddToPile<SteadyCadence>(player, PileType.Hand), null);
+                Assert.Equal(0, MelodyCmd.MelodyCount(player));
+                await room.Engine.PlayCardAsync(player, AddToPile<Lullaby>(player, PileType.Hand), null);
+                await PowerCmd.Apply<DarkEmbracePower>(state, player.Creature, 2m, player.Creature, null);
+                await PowerCmd.Apply<HellraiserPower>(state, player.Creature, 1m, player.Creature, null);
+                player.Creature.LoseBlockInternal(player.Creature.Block);
+                // Put 1 Ethereal card in Hand and 2 StrikeFools on top of DrawPile (above 5 DefendFools for next hand).
+                for (int i = 0; i < 5; i++)
+                    AddToPile<DefendFool>(player, PileType.Draw, CardPilePosition.Bottom);
+                AddToPile<StrikeFool>(player, PileType.Draw, CardPilePosition.Top);
+                AddToPile<StrikeFool>(player, PileType.Draw, CardPilePosition.Top);
+                AddToPile<Dazed>(player, PileType.Hand);
+
+                CombatState cloneBeforeTurnEnd = state.Clone();
+                int cloneHpBefore = cloneBeforeTurnEnd.Players[0].Creature.CurrentHp;
+                int cloneEnemyHpBefore = cloneBeforeTurnEnd.Enemies.Sum(e => e.CurrentHp);
+                await cloneBeforeTurnEnd.Engine!.EndPlayerTurnAsync();
+                Assert.Equal(12, cloneEnemyHpBefore - cloneBeforeTurnEnd.Enemies.Sum(e => e.CurrentHp));
+                Assert.Equal(16, cloneHpBefore - cloneBeforeTurnEnd.Players[0].Creature.CurrentHp);
+
+                int hpBeforeTurnEnd = player.Creature.CurrentHp;
+                int enemyHpBeforeTurnEnd = state.Enemies.Sum(e => e.CurrentHp);
+                await room.Engine.EndPlayerTurnAsync();
+                Assert.Equal(12, enemyHpBeforeTurnEnd - state.Enemies.Sum(e => e.CurrentHp));
+                // 2 TrainingDummies attack for 8 each = 16; 0 Lullaby block means full 16 HP lost.
+                Assert.Equal(16, hpBeforeTurnEnd - player.Creature.CurrentHp);
                 break;
 
             case "chobarbs_chokichorus_chofirm_scaling_and_ensemble":
@@ -245,12 +331,16 @@ public sealed class FoolMelodyCardsTests : IDisposable
                 await room.Engine.PlayCardAsync(player, AddToPile<ChoFirm>(player, PileType.Hand), null);
                 Assert.Equal(10, player.Creature.Block - blockBeforeFirm);
 
-                // ChoChorus auto-plays WahCho (3 Block + 3 Damage) + KiWhip (5 Damage) -> exact 8 Damage across all 3 melodies.
+                // v0.115.0 ChoChorus: 2-cost, 10 Block, auto-plays WahCho (3 Block + 3 Damage) + KiWhip (5 Damage).
                 WahCho handWahCho = AddToPile<WahCho>(player, PileType.Hand);
                 AddToPile<KiWhip>(player, PileType.Hand);
+                ChoChorus chorus = AddToPile<ChoChorus>(player, PileType.Hand);
+                Assert.Equal(2, chorus.EnergyCost);
                 int enemyBeforeChorus = enemy.CurrentHp;
-                await room.Engine.PlayCardAsync(player, AddToPile<ChoChorus>(player, PileType.Hand), null);
+                int blockBeforeChorus = player.Creature.Block;
+                await room.Engine.PlayCardAsync(player, chorus, null);
                 Assert.Equal(8, enemyBeforeChorus - enemy.CurrentHp);
+                Assert.Equal(10 + 3, player.Creature.Block - blockBeforeChorus);
 
                 // v0.114.0 WahSymphony scales with Cho/Ki cards only (ChoBarbs, ChoFirm, WahCho, KiWhip, ChoChorus = 5 -> 6 + 4*5 = 26).
                 WahSymphony symphony = AddToPile<WahSymphony>(player, PileType.Hand);
@@ -267,16 +357,20 @@ public sealed class FoolMelodyCardsTests : IDisposable
                 // 3 melodies played (Wah, Cho, Ki) -> 1 + 3 = 4 hits * 4 = 16 damage.
                 Assert.Equal(16, hpBeforeRhythm - enemy.CurrentHp);
 
+                // v0.115.0 HarmonicShield: gains 5 Block (1 + MelodyCount = 4) separate times -> with 1 Dexterity = (5+1)*4 = 24!
+                await PowerCmd.Apply<DexterityPower>(state, player.Creature, 1m, player.Creature, null);
                 int blockBeforeHarm = player.Creature.Block;
                 await room.Engine.PlayCardAsync(player, AddToPile<HarmonicShield>(player, PileType.Hand), null);
-                // v0.114.0 HarmonicShield: 4 + 4 per melody (3) = 16.
-                Assert.Equal(16, player.Creature.Block - blockBeforeHarm);
+                Assert.Equal(24, player.Creature.Block - blockBeforeHarm);
 
-                // WahHammer doubles damage against impaled enemy.
+                // WahHammer glows gold and doubles damage against impaled enemy.
+                WahHammer wahHammer = AddToPile<WahHammer>(player, PileType.Hand);
+                Assert.False(wahHammer.ShouldGlowGold);
                 pcs.GainArrow();
                 await room.Engine.PlayCardAsync(player, AddToPile<FoolishShot>(player, PileType.Hand), enemy);
+                Assert.True(wahHammer.ShouldGlowGold);
                 int hpBeforeHammer = enemy.CurrentHp;
-                await room.Engine.PlayCardAsync(player, AddToPile<WahHammer>(player, PileType.Hand), enemy);
+                await room.Engine.PlayCardAsync(player, wahHammer, enemy);
                 Assert.Equal(18, hpBeforeHammer - enemy.CurrentHp);
 
                 Assert.True(ModelDb.Card<Ensemble>().IsMultiplayerOnly);
@@ -313,7 +407,7 @@ public sealed class FoolMelodyCardsTests : IDisposable
 
         public override Task AfterCardPlayed(CardPlay cardPlay)
         {
-            Captured.Add((cardPlay.Card, MelodyCmd.IsFirstPlayThisTurn(cardPlay, CardTag.Wah)));
+            Captured.Add((cardPlay.Card, MelodyCmd.IsFirstPlayOfMelody(cardPlay, CardTag.Wah)));
             return Task.CompletedTask;
         }
     }

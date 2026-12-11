@@ -5,7 +5,7 @@ using Sts2Sim.Core.ValueProps;
 
 namespace Sts2Sim.Core.Models.Cards;
 
-/// <summary>获得 8（升级 11）点格挡，并把手中随机 1 张 Sadness 变形为本牌的克隆（v0.114.0 原版 <c>Growth</c>）。</summary>
+/// <summary>获得 9（升级 12）点格挡，并把手中随机 1 张 Sadness 变形为本牌的克隆（v0.115.0 原版 <c>Growth</c>）。</summary>
 public sealed class Growth : CardModel, ICardChoiceBaseValueProvider
 {
     public override bool GainsBlock => true;
@@ -13,7 +13,7 @@ public sealed class Growth : CardModel, ICardChoiceBaseValueProvider
     public override CardRarity Rarity => CardRarity.Uncommon;
     public override TargetType TargetType => TargetType.Self;
     protected override int CanonicalEnergyCost => 1;
-    private decimal Block => IsUpgraded ? 11m : 8m;
+    private decimal Block => IsUpgraded ? 12m : 9m;
     public CardChoiceBaseValues? CardChoiceBaseValues => new(Block: (double)Block);
 
     protected override async Task OnPlay(CardPlay cardPlay)

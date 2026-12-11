@@ -18,6 +18,8 @@ public sealed class WahHammer : CardModel, ICardChoiceBaseValueProvider, ICardDa
     public CardChoiceBaseValues? CardChoiceBaseValues => new(Damage: (double)Damage);
     public bool TryGetThrashDamageVariable(out decimal amount) { amount = Damage; return true; }
 
+    protected override bool ShouldGlowGoldInternal => CombatState?.HittableEnemies.Any(ArrowCmd.CreatureIsImpaledByArrow) ?? false;
+
     public override decimal ModifyDamageMultiplicative(
         Creature? target,
         decimal amount,

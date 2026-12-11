@@ -1,4 +1,3 @@
-using Sts2Sim.Core.Combat;
 using Sts2Sim.Core.Commands;
 using Sts2Sim.Core.Entities.Cards;
 using Sts2Sim.Core.Entities.Creatures;
@@ -6,7 +5,7 @@ using Sts2Sim.Core.Entities.Powers;
 
 namespace Sts2Sim.Core.Models.Powers;
 
-/// <summary>本回合接下来的旋律牌额外打出 1 次（原版 <c>KiVersePower</c>）。</summary>
+/// <summary>接下来的 Wah/Cho 旋律牌额外打出 1 次，跨回合保留（v0.115.0 原版 <c>KiVersePower</c>）。</summary>
 public sealed class KiVersePower : PowerModel
 {
     public override PowerType Type => PowerType.Buff;
@@ -25,13 +24,5 @@ public sealed class KiVersePower : PowerModel
     public override async Task AfterModifyingCardPlayCount(CardModel card)
     {
         await PowerCmd.ModifyAmount(Owner.CombatState!, this, -1m, null, null);
-    }
-
-    public override async Task AfterSideTurnEnd(CombatSide side, IEnumerable<Creature> participants)
-    {
-        if (participants.Contains(Owner))
-        {
-            await PowerCmd.Remove(this);
-        }
     }
 }

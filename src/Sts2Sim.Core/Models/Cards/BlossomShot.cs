@@ -13,7 +13,7 @@ public sealed class BlossomShot : CardModel, ICardChoiceBaseValueProvider, ICard
     public override TargetType TargetType => TargetType.AnyEnemy;
     protected override int CanonicalEnergyCost => 2;
     protected override IReadOnlyCollection<CardTag> CanonicalTags => [CardTag.Shoot];
-    private decimal Damage => IsUpgraded ? 14m : 11m;
+    private decimal Damage => IsUpgraded ? 18m : 14m;
     public CardChoiceBaseValues? CardChoiceBaseValues => new(Damage: (double)Damage);
     public bool TryGetThrashDamageVariable(out decimal amount) { amount = Damage; return true; }
 

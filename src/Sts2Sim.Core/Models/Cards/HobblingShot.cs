@@ -13,7 +13,7 @@ public sealed class HobblingShot : CardModel, ICardChoiceBaseValueProvider, ICar
     public override TargetType TargetType => TargetType.AnyEnemy;
     protected override int CanonicalEnergyCost => 1;
     protected override IReadOnlyCollection<CardTag> CanonicalTags => [CardTag.Shoot];
-    private decimal Damage => IsUpgraded ? 14m : 13m;
+    private decimal Damage => IsUpgraded ? 14m : 12m;
     private decimal PowerAmount => IsUpgraded ? 2m : 1m;
     public CardChoiceBaseValues? CardChoiceBaseValues => new(Damage: (double)Damage);
     public bool TryGetThrashDamageVariable(out decimal amount) { amount = Damage; return true; }

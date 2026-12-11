@@ -3,25 +3,25 @@ using Sts2Sim.Core.Entities.Cards;
 
 namespace Sts2Sim.Core.Models.Cards;
 
-/// <summary>造成伤害并按本回合旋律种类数抽牌（原版 <c>SteadyCadence</c>）。</summary>
-public sealed class SteadyCadence : CardModel, ICardChoiceBaseValueProvider, ICardDamageVariableProvider
+/// <summary>0 费消耗技能，按当前所持旋律数抽牌并清空全部旋律；升级去掉消耗（v0.115.0 原版 <c>SteadyCadence</c>）。</summary>
+public sealed class SteadyCadence : CardModel, ICardChoiceBaseValueProvider
 {
-    public override CardType Type => CardType.Attack;
+    public override CardType Type => CardType.Skill;
     public override CardRarity Rarity => CardRarity.Uncommon;
-    public override TargetType TargetType => TargetType.AnyEnemy;
-    protected override int CanonicalEnergyCost => 1;
-    private decimal Damage => IsUpgraded ? 13m : 10m;
-    public CardChoiceBaseValues? CardChoiceBaseValues => new(Damage: (double)Damage);
-    public bool TryGetThrashDamageVariable(out decimal amount) { amount = Damage; return true; }
+    public override TargetType TargetType => TargetType.Self;
+    protected override int CanonicalEnergyCost => 0;
+    protected override IReadOnlyCollection<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
+    public CardChoiceBaseValues? CardChoiceBaseValues => new();
 
     protected override async Task OnPlay(CardPlay cardPlay)
     {
-        ArgumentNullException.ThrowIfNull(cardPlay.Target);
-        await DamageCmd.Attack(Damage).FromCard(this, cardPlay).Targeting(cardPlay.Target).Execute();
-        int cardsToDraw = MelodyCmd.MelodiesThisTurn(Owner);
+        int cardsToDraw = MelodyCmd.MelodyCount(Owner);
         if (cardsToDraw > 0)
         {
             await CardPileCmd.Draw(CombatState!, cardsToDraw, Owner, fromHandDraw: false);
         }
+        MelodyCmd.LoseAll(Owner);
     }
+
+    protected override void OnUpgrade() => RemoveKeyword(CardKeyword.Exhaust);
 }

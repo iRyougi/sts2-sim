@@ -6,7 +6,7 @@ using Sts2Sim.Core.ValueProps;
 
 namespace Sts2Sim.Core.Models.Cards;
 
-/// <summary>造成 20（升级 25）点伤害；若击杀目标则对全体可命中敌人再造成 30（升级 35）点伤害。
+/// <summary>造成 22（升级 27）点伤害；若击杀目标则对全体可命中敌人再造成 30（升级 35）点伤害。
 /// v0.114.0 原版 <c>Timber</c> 把两段伤害放进同一个 <c>AttackContext</c>（只算一次攻击）。</summary>
 public sealed class Timber : CardModel, ICardChoiceBaseValueProvider, ICardDamageVariableProvider
 {
@@ -14,7 +14,7 @@ public sealed class Timber : CardModel, ICardChoiceBaseValueProvider, ICardDamag
     public override CardRarity Rarity => CardRarity.Uncommon;
     public override TargetType TargetType => TargetType.AnyEnemy;
     protected override int CanonicalEnergyCost => 3;
-    private decimal Damage => IsUpgraded ? 25m : 20m;
+    private decimal Damage => IsUpgraded ? 27m : 22m;
     private decimal OnKillDamage => IsUpgraded ? 35m : 30m;
     public CardChoiceBaseValues? CardChoiceBaseValues => new(Damage: (double)Damage);
     public bool TryGetThrashDamageVariable(out decimal amount) { amount = Damage; return true; }

@@ -7,7 +7,7 @@ namespace Sts2Sim.Core.Models.Cards;
 /// <summary>本回合打出过 Wah 或 Ki 时减费 2，并获得两次格挡（原版 <c>ChoLimbs</c>）。</summary>
 public sealed class ChoLimbs : CardModel, ICardChoiceBaseValueProvider
 {
-    protected override bool ShouldGlowGoldInternal => MelodyCmd.PlayedWahThisTurn(Owner) || MelodyCmd.PlayedKiThisTurn(Owner);
+    protected override bool ShouldGlowGoldInternal => MelodyCmd.HasWahMelody(Owner) || MelodyCmd.HasKiMelody(Owner);
 
     public override bool GainsBlock => true;
     public override CardType Type => CardType.Skill;
@@ -23,7 +23,7 @@ public sealed class ChoLimbs : CardModel, ICardChoiceBaseValueProvider
         modifiedCost = originalCost;
         if (!ReferenceEquals(card, this) || originalCost <= 0m)
             return false;
-        if (!MelodyCmd.PlayedWahThisTurn(Owner) && !MelodyCmd.PlayedKiThisTurn(Owner))
+        if (!MelodyCmd.HasWahMelody(Owner) && !MelodyCmd.HasKiMelody(Owner))
             return false;
 
         modifiedCost = Math.Max(0m, originalCost - 2m);

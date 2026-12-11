@@ -18,7 +18,7 @@ public sealed class RhythmStrike : CardModel, ICardChoiceBaseValueProvider, ICar
     protected override async Task OnPlay(CardPlay cardPlay)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
-        int hits = 1 + MelodyCmd.MelodiesThisTurn(Owner);
+        int hits = 1 + MelodyCmd.MelodyCount(Owner);
         await DamageCmd.Attack(Damage).WithHitCount(hits).FromCard(this, cardPlay).Targeting(cardPlay.Target).Execute();
     }
 }

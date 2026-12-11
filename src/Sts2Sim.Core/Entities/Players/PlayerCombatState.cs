@@ -175,18 +175,8 @@ public sealed class PlayerCombatState
     /// <summary>Card starts with PlayIndex zero; replay continuations do not count.</summary>
     public int FirstInSeriesCardPlaysStartedThisTurn { get; private set; }
 
-    /// <summary>本回合首个开始打出对应旋律标签时的 PlayOrdinal（0 表示尚未打出）。</summary>
-    public int FirstWahPlayOrdinalThisTurn { get; private set; }
-    public int FirstChoPlayOrdinalThisTurn { get; private set; }
-    public int FirstKiPlayOrdinalThisTurn { get; private set; }
-
     /// <summary>本场战斗由当前玩家作为生成者生成的 Sadness 次数（原版 <c>Anguish</c> 查询 <c>CardGeneratedEntry</c> 的窄化计数）。</summary>
     public int SadnessGeneratedThisCombat { get; private set; }
-
-    /// <summary>本回合已开始的含对应旋律标签出牌次数（含自动出牌与重放，用于 LostLute / Motif）。</summary>
-    public int WahStartedThisTurn { get; private set; }
-    public int ChoStartedThisTurn { get; private set; }
-    public int KiStartedThisTurn { get; private set; }
 
     internal void RecordCardPlayStarted(CardPlay cardPlay)
     {
@@ -196,29 +186,11 @@ public sealed class PlayerCombatState
             ZeroCostAttacksStartedThisTurn++;
         if (cardPlay.IsFirstInSeries && ReferenceEquals(cardPlay.Card.Owner, _player))
             FirstInSeriesCardPlaysStartedThisTurn++;
-        if (ReferenceEquals(cardPlay.Player, _player))
+        if (ReferenceEquals(cardPlay.Player, _player) &&
+            _player.Creature.CombatState is CombatState concreteState &&
+            concreteState.IsLiveCombat())
         {
-            bool hasWah = cardPlay.Card.Tags.Contains(CardTag.Wah);
-            bool hasCho = cardPlay.Card.Tags.Contains(CardTag.Cho);
-            bool hasKi = cardPlay.Card.Tags.Contains(CardTag.Ki);
-            if (hasWah)
-            {
-                WahStartedThisTurn++;
-                if (FirstWahPlayOrdinalThisTurn == 0)
-                    FirstWahPlayOrdinalThisTurn = cardPlay.PlayOrdinal;
-            }
-            if (hasCho)
-            {
-                ChoStartedThisTurn++;
-                if (FirstChoPlayOrdinalThisTurn == 0)
-                    FirstChoPlayOrdinalThisTurn = cardPlay.PlayOrdinal;
-            }
-            if (hasKi)
-            {
-                KiStartedThisTurn++;
-                if (FirstKiPlayOrdinalThisTurn == 0)
-                    FirstKiPlayOrdinalThisTurn = cardPlay.PlayOrdinal;
-            }
+            concreteState.SemanticHistory.RecordMelodyCardPlayStarted(concreteState, cardPlay);
         }
     }
 
@@ -366,15 +338,9 @@ public sealed class PlayerCombatState
         CardPlaysStartedThisTurn = 0;
     }
 
-    /// <summary>在 <c>AfterSideTurnEnd</c> 派发之后、换边或进入下一回合前清零本回合旋律统计，保证回合结束钩子可见。</summary>
+    /// <summary>v0.115.0 起旋律状态改由 <see cref="CombatSemanticHistory"/> 按回合键判定，保留空方法以免改动 <see cref="Combat.CombatEngine"/>。</summary>
     internal void ResetMelodyTurnCounters()
     {
-        WahStartedThisTurn = 0;
-        ChoStartedThisTurn = 0;
-        KiStartedThisTurn = 0;
-        FirstWahPlayOrdinalThisTurn = 0;
-        FirstChoPlayOrdinalThisTurn = 0;
-        FirstKiPlayOrdinalThisTurn = 0;
     }
 
     internal PlayerCombatState CloneForCombat(
@@ -403,12 +369,6 @@ public sealed class PlayerCombatState
             ZeroCostAttacksStartedThisTurn = ZeroCostAttacksStartedThisTurn,
             FirstInSeriesCardPlaysStartedThisTurn = FirstInSeriesCardPlaysStartedThisTurn,
             CardPlaysStartedThisTurn = CardPlaysStartedThisTurn,
-            WahStartedThisTurn = WahStartedThisTurn,
-            ChoStartedThisTurn = ChoStartedThisTurn,
-            KiStartedThisTurn = KiStartedThisTurn,
-            FirstWahPlayOrdinalThisTurn = FirstWahPlayOrdinalThisTurn,
-            FirstChoPlayOrdinalThisTurn = FirstChoPlayOrdinalThisTurn,
-            FirstKiPlayOrdinalThisTurn = FirstKiPlayOrdinalThisTurn,
         };
 
         clone.Hand.CloneCardsFrom(Hand, clonedPlayer, cardMap);

@@ -6,13 +6,13 @@ namespace Sts2Sim.Core.Models.Cards;
 /// <summary>本回合每打出一种不同旋律减费 2 的高伤终曲（原版 <c>Coda</c>）。</summary>
 public sealed class Coda : CardModel, ICardChoiceBaseValueProvider, ICardDamageVariableProvider
 {
-    protected override bool ShouldGlowGoldInternal => MelodyCmd.MelodiesThisTurn(Owner) > 0;
+    protected override bool ShouldGlowGoldInternal => MelodyCmd.MelodyCount(Owner) > 0;
 
     public override CardType Type => CardType.Attack;
     public override CardRarity Rarity => CardRarity.Rare;
     public override TargetType TargetType => TargetType.AnyEnemy;
     protected override int CanonicalEnergyCost => 6;
-    private decimal Damage => IsUpgraded ? 55m : 40m;
+    private decimal Damage => IsUpgraded ? 60m : 45m;
     public CardChoiceBaseValues? CardChoiceBaseValues => new(Damage: (double)Damage);
     public bool TryGetThrashDamageVariable(out decimal amount) { amount = Damage; return true; }
 
@@ -21,7 +21,7 @@ public sealed class Coda : CardModel, ICardChoiceBaseValueProvider, ICardDamageV
         modifiedCost = originalCost;
         if (!ReferenceEquals(card, this) || originalCost <= 0m)
             return false;
-        int reduction = 2 * MelodyCmd.MelodiesThisTurn(Owner);
+        int reduction = 2 * MelodyCmd.MelodyCount(Owner);
         if (reduction == 0)
             return false;
 

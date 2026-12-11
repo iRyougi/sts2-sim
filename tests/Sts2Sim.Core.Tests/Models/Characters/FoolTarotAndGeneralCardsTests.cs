@@ -351,7 +351,9 @@ public sealed class FoolTarotAndGeneralCardsTests : IDisposable
                 Assert.Equal(9, pcs.SadnessGeneratedThisCombat);
                 Assert.Single(pcs.Hand.Cards.OfType<Joy>());
 
-                // v0.114.0 Optimism (new Rare): exhaust every Sadness in hand, draw that many; exhausts itself.
+                // v0.115.0 Optimism: no Exhaust, draws cardCount * Cards (1 base, 2 upgraded).
+                foreach (CardModel c in pcs.Hand.Cards.ToList())
+                    CardPileCmd.Remove(c);
                 AddToPile<Sadness>(player, PileType.Hand);
                 AddToPile<Sadness>(player, PileType.Hand);
                 int sadnessBeforeOptimism = pcs.Hand.Cards.OfType<Sadness>().Count();
@@ -359,40 +361,53 @@ public sealed class FoolTarotAndGeneralCardsTests : IDisposable
                 int drawnBeforeOptimism = pcs.CardsDrawnThisCombat;
                 Optimism optimism = AddToPile<Optimism>(player, PileType.Hand);
                 Assert.Equal(CardRarity.Rare, optimism.Rarity);
+                Assert.DoesNotContain(CardKeyword.Exhaust, optimism.Keywords);
+                optimism.Upgrade();
+                for (int i = 0; i < 6; i++)
+                    AddToPile<DefendFool>(player, PileType.Draw);
                 await room.Engine.PlayCardAsync(player, optimism, null);
                 Assert.Empty(pcs.Hand.Cards.OfType<Sadness>());
-                Assert.Equal(sadnessBeforeOptimism, pcs.CardsDrawnThisCombat - drawnBeforeOptimism);
-                Assert.Equal(exhaustBeforeOptimism + sadnessBeforeOptimism + 1, pcs.ExhaustPile.Cards.Count);
-                Assert.Equal(PileType.Exhaust, optimism.Pile?.Type);
+                Assert.Equal(sadnessBeforeOptimism * 2, pcs.CardsDrawnThisCombat - drawnBeforeOptimism);
+                Assert.Equal(exhaustBeforeOptimism + sadnessBeforeOptimism, pcs.ExhaustPile.Cards.Count);
+                Assert.Equal(PileType.Discard, optimism.Pile?.Type);
                 break;
 
             case "mythicform_simpleton_timber_lockedin_dislikeyou_multiplayer":
-                // DislikeYou amplifies arrow damage by 50%.
+                // v0.115.0 DislikeYou: amplifies arrow damage by 50% and removes itself after that single-target powered arrow attack.
                 await room.Engine.PlayCardAsync(player, AddToPile<DislikeYou>(player, PileType.Hand), enemy);
                 Assert.Equal(50, enemy.GetPower<DislikeYouPower>()?.Amount ?? 0);
                 pcs.GainArrow();
                 TheShot shot = AddToPile<TheShot>(player, PileType.Hand);
                 int hpBeforeShot = enemy.CurrentHp;
                 await room.Engine.PlayCardAsync(player, shot, enemy);
-                // v0.114.0 TheShot 20 x 1.5 = 30.
+                // TheShot 20 x 1.5 = 30, and DislikeYouPower is removed in AfterAttack!
                 Assert.Equal(30, hpBeforeShot - enemy.CurrentHp);
+                Assert.Empty(enemy.Powers.OfType<DislikeYouPower>());
 
-                // Timber triggers 30 AoE only when initial hit kills target.
+                // v0.115.0 Timber: 22 base damage (27 upgraded), triggers 30 AoE only when initial hit kills target.
                 Creature enemy2 = state.Enemies[1];
                 int enemy2BeforeNonKill = enemy2.CurrentHp;
                 await room.Engine.PlayCardAsync(player, AddToPile<Timber>(player, PileType.Hand), enemy);
                 Assert.Equal(enemy2BeforeNonKill, enemy2.CurrentHp);
 
-                enemy.SetCurrentHpInternal(20);
+                enemy.SetCurrentHpInternal(22);
                 await room.Engine.PlayCardAsync(player, AddToPile<Timber>(player, PileType.Hand), enemy);
                 Assert.True(enemy.IsDead);
                 Assert.Equal(30, enemy2BeforeNonKill - enemy2.CurrentHp);
 
-                // LockedIn picks a Shoot card from Draw to Hand.
+                // v0.115.0 LockedIn: 0-cost Skill with Exhaust (removed on upgrade), picks a Shoot card from Draw to Hand.
                 QuickShot drawShot = AddToPile<QuickShot>(player, PileType.Draw);
                 state.CardSelectionSource = new SpecificCardSelector(drawShot);
-                await room.Engine.PlayCardAsync(player, AddToPile<LockedIn>(player, PileType.Hand), null);
+                LockedIn lockedIn = AddToPile<LockedIn>(player, PileType.Hand);
+                Assert.Equal(0, lockedIn.EnergyCost);
+                Assert.Contains(CardKeyword.Exhaust, lockedIn.Keywords);
+                await room.Engine.PlayCardAsync(player, lockedIn, null);
                 Assert.Contains(drawShot, pcs.Hand.Cards);
+                Assert.Equal(PileType.Exhaust, lockedIn.Pile?.Type);
+                LockedIn lockedInUp = AddToPile<LockedIn>(player, PileType.Hand);
+                lockedInUp.Upgrade();
+                Assert.DoesNotContain(CardKeyword.Exhaust, lockedInUp.Keywords);
+                CardPileCmd.Remove(lockedInUp);
                 // v0.114.0 BlotOutTheSky always draws from FoolCardPool: a Silent owner now gets a free Fool Shoot card.
                 HashSet<CardModel> handBeforeBlot = pcs.Hand.Cards.ToHashSet();
                 BlotOutTheSky blotCard = AddToPile<BlotOutTheSky>(player, PileType.Hand);
@@ -425,7 +440,11 @@ public sealed class FoolTarotAndGeneralCardsTests : IDisposable
                     CardPileCmd.Remove(c);
                 DefendFool lowCost = AddToPile<DefendFool>(player, PileType.Hand);
                 Timber highCostTimber = AddToPile<Timber>(player, PileType.Hand);
-                await room.Engine.PlayCardAsync(player, AddToPile<Simpleton>(player, PileType.Hand), null);
+                Simpleton simpleton = AddToPile<Simpleton>(player, PileType.Hand);
+                Assert.Equal(1, simpleton.EnergyCost);
+                await room.Engine.PlayCardAsync(player, simpleton, null);
+                // DislikeYouPower persists on enemy2 across player turn end when not hit by a single-target arrow attack!
+                await PowerCmd.Apply<DislikeYouPower>(state, enemy2, 50m, player.Creature, null);
                 await PowerCmd.Apply<BlurPower>(state, player.Creature, 1m, player.Creature, null);
                 await PowerCmd.Apply<DexterityPower>(state, player.Creature, 5m, player.Creature, null);
                 for (int i = 0; i < 6; i++)
@@ -436,6 +455,7 @@ public sealed class FoolTarotAndGeneralCardsTests : IDisposable
                 int enemy2HpBeforeTurnEnd = enemy2.CurrentHp;
                 int playedBeforeTurnEnd = pcs.CardsPlayedThisCombat;
                 await room.Engine.EndPlayerTurnAsync();
+                Assert.Equal(50, enemy2.GetPower<DislikeYouPower>()?.Amount ?? 0);
                 Assert.Equal(hpBeforeTurnEnd, player.Creature.CurrentHp);
                 Assert.Equal(blockBeforeTurnEnd + 2, player.Creature.Block);
                 Assert.Equal(enemy2HpBeforeTurnEnd, enemy2.CurrentHp);

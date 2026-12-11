@@ -202,24 +202,25 @@ public sealed class FoolFoundationTests : IDisposable
                     PlayOrdinal = 2,
                 };
                 pcs.RecordCardPlayStarted(wahOuter);
-                // v0.114.0：PlayedThisTurn 读 CardPlaysStarted，出牌开始即算打出（结算完成前已为 true）。
-                Assert.True(MelodyCmd.PlayedWahThisTurn(player));
+                // v0.115.0：HasMelody 读本回合旋律时间线，出牌开始即算持有（结算完成前已为 true）。
+                Assert.True(MelodyCmd.HasWahMelody(player));
                 pcs.RecordCardPlayStarted(wahNested);
                 pcs.RecordCardPlayed(wahCard, isAutoPlay: true);
                 pcs.RecordCardPlayed(wahCard, isAutoPlay: false);
 
-                Assert.True(MelodyCmd.IsFirstPlayThisTurn(wahOuter, CardTag.Wah));
-                Assert.False(MelodyCmd.IsFirstPlayThisTurn(wahNested, CardTag.Wah));
-                Assert.True(MelodyCmd.PlayedWahThisTurn(player));
-                Assert.False(MelodyCmd.PlayedChoThisTurn(player));
-                Assert.Equal(1, MelodyCmd.MelodiesThisTurn(player));
+                Assert.True(MelodyCmd.IsFirstPlayOfMelody(wahOuter, CardTag.Wah));
+                Assert.False(MelodyCmd.IsFirstPlayOfMelody(wahNested, CardTag.Wah));
+                Assert.True(MelodyCmd.HasWahMelody(player));
+                Assert.False(MelodyCmd.HasChoMelody(player));
+                Assert.Equal(1, MelodyCmd.MelodyCount(player));
+                Assert.Null(MelodyCmd.AllMelodiesCompletion(player));
 
                 var choKiCard = (TestTagCard)new TestTagCard(CardTag.Cho, CardTag.Ki).MutableClone();
                 choKiCard.AssignOwner(player);
-                // 只记完成、不记开始的出牌不再算旋律（v0.114.0 删除了 CardPlaysFinished 判定）。
+                // 只记完成、不记开始的出牌不算旋律。
                 pcs.RecordCardPlayed(choKiCard, isAutoPlay: true);
-                Assert.Equal(1, MelodyCmd.MelodiesThisTurn(player));
-                pcs.RecordCardPlayStarted(new CardPlay
+                Assert.Equal(1, MelodyCmd.MelodyCount(player));
+                var choKiPlay = new CardPlay
                 {
                     Card = choKiCard,
                     Player = player,
@@ -230,8 +231,50 @@ public sealed class FoolFoundationTests : IDisposable
                     PlayIndex = 0,
                     PlayCount = 1,
                     PlayOrdinal = 3,
-                });
-                Assert.Equal(3, MelodyCmd.MelodiesThisTurn(player));
+                };
+                pcs.RecordCardPlayStarted(choKiPlay);
+                Assert.Equal(3, MelodyCmd.MelodyCount(player));
+                Assert.Equal(0, MelodyCmd.AllMelodiesCompletion(player));
+                Assert.Equal(0, MelodyCmd.AllMelodiesCompletion(choKiPlay));
+
+                // v0.115.0 LoseAll 写入 MelodiesLost 重置点：清零当前旋律，不影响之前出牌的回溯判定，重新集齐后序号递增为 1。
+                MelodyCmd.LoseAll(player);
+                Assert.Equal(0, MelodyCmd.MelodyCount(player));
+                Assert.False(MelodyCmd.HasWahMelody(player));
+                Assert.Null(MelodyCmd.AllMelodiesCompletion(player));
+                Assert.True(MelodyCmd.IsFirstPlayOfMelody(wahOuter, CardTag.Wah));
+                Assert.Equal(0, MelodyCmd.AllMelodiesCompletion(choKiPlay));
+
+                var wahAfterReset = new CardPlay
+                {
+                    Card = wahCard,
+                    Player = player,
+                    Target = null,
+                    ResultPile = PileType.Discard,
+                    Resources = new ResourceInfo { EnergyValue = 0, EnergySpent = 0 },
+                    IsAutoPlay = false,
+                    PlayIndex = 0,
+                    PlayCount = 1,
+                    PlayOrdinal = 4,
+                };
+                var choKiAfterReset = new CardPlay
+                {
+                    Card = choKiCard,
+                    Player = player,
+                    Target = null,
+                    ResultPile = PileType.Discard,
+                    Resources = new ResourceInfo { EnergyValue = 0, EnergySpent = 0 },
+                    IsAutoPlay = true,
+                    PlayIndex = 0,
+                    PlayCount = 1,
+                    PlayOrdinal = 5,
+                };
+                pcs.RecordCardPlayStarted(wahAfterReset);
+                Assert.True(MelodyCmd.IsFirstPlayOfMelody(wahAfterReset, CardTag.Wah));
+                pcs.RecordCardPlayStarted(choKiAfterReset);
+                Assert.Equal(3, MelodyCmd.MelodyCount(player));
+                Assert.Equal(1, MelodyCmd.AllMelodiesCompletion(player));
+                Assert.Equal(1, MelodyCmd.AllMelodiesCompletion(choKiAfterReset));
 
                 var turnEndProbe = (MelodyTurnEndProbePower)new MelodyTurnEndProbePower().MutableClone();
                 await PowerCmd.Apply(state, turnEndProbe, player.Creature, 1m, player.Creature, null);
@@ -241,8 +284,8 @@ public sealed class FoolFoundationTests : IDisposable
                 Assert.True(turnEndProbe.ObservedAtPlayerTurnEnd);
                 Assert.True(turnEndProbe.PlayedWahAtTurnEnd);
                 Assert.Equal(3, turnEndProbe.MelodiesAtTurnEnd);
-                Assert.False(MelodyCmd.PlayedWahThisTurn(player));
-                Assert.Equal(0, MelodyCmd.MelodiesThisTurn(player));
+                Assert.False(MelodyCmd.HasWahMelody(player));
+                Assert.Equal(0, MelodyCmd.MelodyCount(player));
                 break;
 
             case "adroit_stretch_and_sly_gate":
@@ -351,8 +394,8 @@ public sealed class FoolFoundationTests : IDisposable
             if (side == CombatSide.Player && Owner.Player is { } p)
             {
                 ObservedAtPlayerTurnEnd = true;
-                PlayedWahAtTurnEnd = MelodyCmd.PlayedWahThisTurn(p);
-                MelodiesAtTurnEnd = MelodyCmd.MelodiesThisTurn(p);
+                PlayedWahAtTurnEnd = MelodyCmd.HasWahMelody(p);
+                MelodiesAtTurnEnd = MelodyCmd.MelodyCount(p);
             }
             return Task.CompletedTask;
         }

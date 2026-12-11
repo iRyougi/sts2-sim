@@ -65,13 +65,15 @@ public sealed class FoolShowOffTests : IDisposable
                 Assert.Same(deckShowOff, combatCopy.DeckVersion);
 
                 combatCopy.Upgrade();
+                pcs.GainArrow();
                 await room.Engine.PlayCardAsync(player, AddToHand(player, combatCopy), null);
                 Assert.Equal(5, player.Creature.GetPower<AimPower>()?.Amount ?? 0);
                 ShowOffPower activePower = Assert.Single(player.Creature.Powers.OfType<ShowOffPower>());
-                Assert.Equal(3, activePower.Amount);
+                // v0.115.0 ShowOff: 3 base / 4 upgraded ShowOffPower.
+                Assert.Equal(4, activePower.Amount);
                 Assert.Same(combatCopy, activePower.ShowOffInstance);
 
-                // Clone before enemy death; killing enemy[0] in clone must mutate clonedShowOff ONLY, leaving original unchanged!
+                // Clone before enemy death; killing enemy[0] in clone via an arrow shot must mutate clonedShowOff ONLY!
                 CombatState clone = state.Clone();
                 Player clonePlayer = Assert.Single(clone.Players);
                 ShowOff clonedCopy = Assert.Single(clonePlayer.PlayerCombatState!.AllPiles.SelectMany(p => p.Cards).OfType<ShowOff>());
@@ -80,34 +82,34 @@ public sealed class FoolShowOffTests : IDisposable
                 Assert.NotSame(combatCopy, clonedCopy);
 
                 clone.Enemies[0].SetCurrentHpInternal(1);
-                await clone.Engine!.PlayCardAsync(clonePlayer, AddToPile<StrikeFool>(clonePlayer, PileType.Hand), clone.Enemies[0]);
-                Assert.Equal(8, clonedCopy.CurrentAim);
-                Assert.Equal(3, clonedCopy.IncreasedAim);
+                await clone.Engine!.PlayCardAsync(clonePlayer, AddToPile<FoolishShot>(clonePlayer, PileType.Hand), clone.Enemies[0]);
+                Assert.Equal(9, clonedCopy.CurrentAim);
+                Assert.Equal(4, clonedCopy.IncreasedAim);
                 Assert.Empty(clonePlayer.Creature.Powers.OfType<ShowOffPower>());
                 // The cloned persistent deck card grows with the cloned combat copy; the originals stay untouched.
                 ShowOff clonedDeckShowOff = Assert.Single(clonePlayer.Deck.Cards.OfType<ShowOff>());
                 Assert.NotSame(deckShowOff, clonedDeckShowOff);
                 Assert.Same(clonedDeckShowOff, clonedCopy.DeckVersion);
-                Assert.Equal(8, clonedDeckShowOff.CurrentAim);
-                Assert.Equal(3, clonedDeckShowOff.IncreasedAim);
+                Assert.Equal(9, clonedDeckShowOff.CurrentAim);
+                Assert.Equal(4, clonedDeckShowOff.IncreasedAim);
                 Assert.Equal(5, combatCopy.CurrentAim);
                 Assert.Equal(5, deckShowOff.CurrentAim);
 
-                // Downgrade preserves runtime Aim growth while reverting ShowOffPower visible stacks from 3 back to 2.
+                // Downgrade preserves runtime Aim growth while reverting ShowOffPower visible stacks from 4 back to 3.
                 clonedCopy.Downgrade();
                 Assert.False(clonedCopy.IsUpgraded);
-                Assert.Equal(8, clonedCopy.CurrentAim);
+                Assert.Equal(9, clonedCopy.CurrentAim);
                 VisibleContent downgradedVisible = VisibleContentProjection.ForCard(clonedCopy);
-                Assert.Contains(VisibleValue.Int("AimPower", 8), downgradedVisible.Values);
-                Assert.Contains(VisibleValue.Int("ShowOffPower", 2), downgradedVisible.Values);
+                Assert.Contains(VisibleValue.Int("AimPower", 9), downgradedVisible.Values);
+                Assert.Contains(VisibleValue.Int("ShowOffPower", 3), downgradedVisible.Values);
 
-                // Fatal death in original combat updates both combatCopy and persistent deckShowOff.
+                // Fatal arrow-shot kill in original combat updates both combatCopy and persistent deckShowOff.
                 state.Enemies[0].SetCurrentHpInternal(1);
-                await room.Engine.PlayCardAsync(player, AddToPile<StrikeFool>(player, PileType.Hand), state.Enemies[0]);
-                Assert.Equal(8, combatCopy.CurrentAim);
-                Assert.Equal(3, combatCopy.IncreasedAim);
-                Assert.Equal(8, deckShowOff.CurrentAim);
-                Assert.Equal(3, deckShowOff.IncreasedAim);
+                await room.Engine.PlayCardAsync(player, AddToPile<FoolishShot>(player, PileType.Hand), state.Enemies[0]);
+                Assert.Equal(9, combatCopy.CurrentAim);
+                Assert.Equal(4, combatCopy.IncreasedAim);
+                Assert.Equal(9, deckShowOff.CurrentAim);
+                Assert.Equal(4, deckShowOff.IncreasedAim);
                 Assert.Empty(player.Creature.Powers.OfType<ShowOffPower>());
                 break;
 
@@ -116,13 +118,15 @@ public sealed class FoolShowOffTests : IDisposable
                 [
                     (TrainingDummy)ModelDb.Monster<TrainingDummy>().MutableClone(),
                     (TrainingDummy)ModelDb.Monster<TrainingDummy>().MutableClone(),
+                    (TrainingDummy)ModelDb.Monster<TrainingDummy>().MutableClone(),
                 ]);
                 await room2.Enter(run);
                 CombatState state2 = room2.Engine.State;
                 PlayerCombatState pcs2 = player.PlayerCombatState!;
                 pcs2.Energy = 10;
 
-                // Non-fatal MinionPower suppresses ShowOffPower death growth; turn end removes ShowOffPower.
+                // v0.115.0 ShowOffPower: non-shot kill does NOT trigger and turn end does NOT remove ShowOffPower;
+                // arrow-shot kill on a MinionPower target DOES count as a kill (CountsAsKill allows MinionPower, rejects IllusionPower).
                 ShowOff combat2 = Assert.Single(pcs2.AllPiles.SelectMany(p => p.Cards).OfType<ShowOff>());
                 Assert.Same(deckShowOff, combat2.DeckVersion);
                 Assert.Equal(7, combat2.CurrentAim);
@@ -130,11 +134,32 @@ public sealed class FoolShowOffTests : IDisposable
                 await room2.Engine.PlayCardAsync(player, AddToHand(player, combat2), null);
                 await PowerCmd.Apply<MinionPower>(state2, state2.Enemies[0], 1m, null, null);
                 state2.Enemies[0].SetCurrentHpInternal(1);
+                // Non-shot attack kills Minion enemy[0], must NOT trigger or remove ShowOffPower.
                 await room2.Engine.PlayCardAsync(player, AddToPile<StrikeFool>(player, PileType.Hand), state2.Enemies[0]);
                 Assert.Equal(7, combat2.CurrentAim);
                 Assert.Equal(7, deckShowOff.CurrentAim);
                 Assert.Single(player.Creature.Powers.OfType<ShowOffPower>());
+                // Persists across player turn end until the next arrow shot.
+                for (int i = 0; i < 6; i++)
+                    AddToPile<DefendFool>(player, PileType.Draw);
                 await room2.Engine.EndPlayerTurnAsync();
+                Assert.Single(player.Creature.Powers.OfType<ShowOffPower>());
+                // Non-lethal arrow shot consumes and removes ShowOffPower in AfterAttack without increasing Aim.
+                pcs2.Energy = 10;
+                pcs2.GainArrow();
+                state2.Enemies[0].SetMaxHpInternal(200);
+                state2.Enemies[0].SetCurrentHpInternal(200);
+                await room2.Engine.PlayCardAsync(player, AddToPile<FoolishShot>(player, PileType.Hand), state2.Enemies[0]);
+                Assert.Equal(7, combat2.CurrentAim);
+                Assert.Empty(player.Creature.Powers.OfType<ShowOffPower>());
+                // MinionPower enemy killed by arrow shot DOES count as kill (+3 Aim).
+                ShowOff freshShowOff = AddToPile<ShowOff>(player, PileType.Hand);
+                await room2.Engine.PlayCardAsync(player, freshShowOff, null);
+                pcs2.GainArrow();
+                await PowerCmd.Apply<MinionPower>(state2, state2.Enemies[0], 1m, null, null);
+                state2.Enemies[0].SetCurrentHpInternal(1);
+                await room2.Engine.PlayCardAsync(player, AddToPile<FoolishShot>(player, PileType.Hand), state2.Enemies[0]);
+                Assert.Equal(8, freshShowOff.CurrentAim);
                 Assert.Empty(player.Creature.Powers.OfType<ShowOffPower>());
 
                 // CompareTo orders unscaled vs scaled ShowOff via ICardComparisonBaseValueSource ("AimPower").

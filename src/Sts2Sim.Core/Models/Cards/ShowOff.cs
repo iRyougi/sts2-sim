@@ -21,7 +21,7 @@ public sealed class ShowOff : CardModel, ICardChoiceBaseValueProvider, ICardComp
 
     public int CurrentAim => _currentAim;
     public int IncreasedAim => _increasedAim;
-    private decimal ShowOffPowerAmount => IsUpgraded ? 3m : 2m;
+    private decimal ShowOffPowerAmount => IsUpgraded ? 4m : 3m;
     public CardChoiceBaseValues? CardChoiceBaseValues => new();
 
     public decimal GetComparisonBaseValue(string key) => key == "AimPower"
