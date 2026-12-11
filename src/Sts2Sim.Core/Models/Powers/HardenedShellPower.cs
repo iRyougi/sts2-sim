@@ -19,11 +19,17 @@ public sealed class HardenedShellPower : PowerModel
         decimal amount,
         ValueProp props,
         Creature? dealer,
-        CardModel? cardSource)
+        CardModel? cardSource,
+        DamagePreviewTiming timing)
     {
         if (!ReferenceEquals(target, Owner) || amount == 0m)
         {
             return amount;
+        }
+
+        if (timing == DamagePreviewTiming.Poison)
+        {
+            return Math.Min(amount, Amount);
         }
 
         return Math.Min(amount, Math.Max(0m, Amount - _damageReceivedThisTurn));

@@ -2349,6 +2349,7 @@ public static class Hook
         ValueProp props,
         Creature? dealer,
         CardModel? cardSource,
+        DamagePreviewTiming timing,
         HpLossHookPhase phases,
         out IEnumerable<AbstractModel> modifiers)
     {
@@ -2360,13 +2361,13 @@ public static class Hook
             foreach (AbstractModel item in RunSlot(runState, combatState, HookOverrideIndex.HookSlot.ModifyHpLostBeforeOsty))
             {
                 decimal before = result;
-                result = item.ModifyHpLostBeforeOsty(target, result, props, dealer, cardSource);
+                result = item.ModifyHpLostBeforeOsty(target, result, props, dealer, cardSource, timing);
                 if (decimal.Truncate(before) != decimal.Truncate(result)) changed.Add(item);
             }
             foreach (AbstractModel item in RunSlot(runState, combatState, HookOverrideIndex.HookSlot.ModifyHpLostBeforeOstyLate))
             {
                 decimal before = result;
-                result = item.ModifyHpLostBeforeOstyLate(target, result, props, dealer, cardSource);
+                result = item.ModifyHpLostBeforeOstyLate(target, result, props, dealer, cardSource, timing);
                 if (decimal.Truncate(before) != decimal.Truncate(result)) changed.Add(item);
             }
         }
@@ -2376,13 +2377,13 @@ public static class Hook
             foreach (AbstractModel item in RunSlot(runState, combatState, HookOverrideIndex.HookSlot.ModifyHpLostAfterOsty))
             {
                 decimal before = result;
-                result = item.ModifyHpLostAfterOsty(target, result, props, dealer, cardSource);
+                result = item.ModifyHpLostAfterOsty(target, result, props, dealer, cardSource, timing);
                 if (decimal.Truncate(before) != decimal.Truncate(result)) changed.Add(item);
             }
             foreach (AbstractModel item in RunSlot(runState, combatState, HookOverrideIndex.HookSlot.ModifyHpLostAfterOstyLate))
             {
                 decimal before = result;
-                result = item.ModifyHpLostAfterOstyLate(target, result, props, dealer, cardSource);
+                result = item.ModifyHpLostAfterOstyLate(target, result, props, dealer, cardSource, timing);
                 if (decimal.Truncate(before) != decimal.Truncate(result)) changed.Add(item);
             }
         }

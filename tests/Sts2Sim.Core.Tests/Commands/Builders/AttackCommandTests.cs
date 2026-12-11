@@ -104,9 +104,13 @@ public class AttackCommandTests
         target.CombatState = combatState;
         combatState.AlliesList.Add(target);
 
-        await DamageCmd.Attack(6m).FromMonster(monster).Execute();
-
+        AttackCommand multi = DamageCmd.Attack(6m).FromMonster(monster);
+        Assert.Null(multi.SingleTarget);
+        await multi.Execute();
         Assert.Equal(24, target.CurrentHp);
+
+        AttackCommand single = DamageCmd.Attack(6m).Targeting(target);
+        Assert.Same(target, single.SingleTarget);
 
         foreach (bool live in new[] { true, false })
         {

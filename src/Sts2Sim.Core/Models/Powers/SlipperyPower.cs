@@ -18,7 +18,8 @@ public sealed class SlipperyPower : PowerModel
         decimal amount,
         ValueProp props,
         Creature? dealer,
-        CardModel? cardSource) =>
+        CardModel? cardSource,
+        DamagePreviewTiming timing) =>
         target == Owner && amount >= 1m ? 1m : amount;
 
     public override async Task AfterDamageReceived(

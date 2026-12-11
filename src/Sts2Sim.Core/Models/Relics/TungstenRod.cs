@@ -14,7 +14,8 @@ public sealed class TungstenRod : RelicModel
         decimal amount,
         ValueProp props,
         Creature? dealer,
-        CardModel? cardSource)
+        CardModel? cardSource,
+        DamagePreviewTiming timing)
     {
         return target == Owner.Creature ? Math.Max(0m, amount - 1m) : amount;
     }

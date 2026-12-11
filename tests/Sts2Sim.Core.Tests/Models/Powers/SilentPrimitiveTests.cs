@@ -115,6 +115,15 @@ public sealed class SilentPrimitiveTests : IDisposable
         await Hook.AfterSideTurnStart(room.Engine.State, CombatSide.Enemy, new[] { target });
 
         Assert.Equal(preview, hpBefore - target.CurrentHp);
+
+        // v0.115.0：CalculateTotalDamageNextTurn 经 GetDamageResultsPreview(Poison) 求和 TotalDamage + OverkillDamage，
+        // 计入 HardToKill 等失血上限且不因目标残血截断。
+        Creature cappedTarget = AddEnemy(room);
+        cappedTarget.SetCurrentHpInternal(2);
+        await PowerCmd.Apply<HardToKillPower>(room.Engine.State, cappedTarget, 5m, null, null);
+        PoisonPower cappedPoison = (await PowerCmd.Apply<PoisonPower>(room.Engine.State, cappedTarget, 8m, null, null))!;
+        // Accelerant 1 使 8 层毒触发 2 次（8 与 7），每次被 HardToKill(5) 封顶为 5（2 扣血 + 3 溢出），总预览 10。
+        Assert.Equal(10, cappedPoison.CalculateTotalDamageNextTurn());
     }
 
     [Fact]

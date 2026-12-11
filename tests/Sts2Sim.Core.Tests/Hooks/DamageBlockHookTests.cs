@@ -86,6 +86,8 @@ public class DamageBlockHookTests
 
         public Func<decimal, decimal>? OnModifyHpLost { get; init; }
 
+        public DamagePreviewTiming? LastModifyHpLostTiming { get; private set; }
+
         public Func<decimal, decimal>? OnModifyBlockAdditive { get; init; }
 
         public Func<decimal, decimal>? OnModifyBlockMultiplicative { get; init; }
@@ -169,8 +171,10 @@ public class DamageBlockHookTests
             decimal amount,
             ValueProp props,
             Creature? dealer,
-            CardModel? cardSource)
+            CardModel? cardSource,
+            DamagePreviewTiming timing)
         {
+            LastModifyHpLostTiming = timing;
             return OnModifyHpLost?.Invoke(amount) ?? amount;
         }
 
@@ -291,17 +295,24 @@ public class DamageBlockHookTests
             ValueProp.Move,
             null,
             null,
+            DamagePreviewTiming.None,
             HpLossHookPhase.All,
             out IEnumerable<AbstractModel> modifiers);
 
         Assert.Equal(5m, result);
+        Assert.Equal(DamagePreviewTiming.None, halver.LastModifyHpLostTiming);
         Assert.DoesNotContain(modifiers, modifier => ReferenceEquals(noop, modifier));
         Assert.Contains(modifiers, modifier => ReferenceEquals(halver, modifier));
         Assert.Equal(1, (int)HpLossHookPhase.BeforeWuppy);
         Assert.Equal(6, (int)HpLossHookPhase.All);
         Assert.Equal(10m, Hook.ModifyHpLost(combatState.RunState, combatState, MakeCreature(),
-            10m, ValueProp.Move, null, null, HpLossHookPhase.BeforeWuppy, out modifiers));
+            10m, ValueProp.Move, null, null, DamagePreviewTiming.Immediate, HpLossHookPhase.BeforeWuppy, out modifiers));
         Assert.Empty(modifiers);
+        Assert.Equal(5m, Hook.ModifyHpLost(combatState.RunState, combatState, MakeCreature(),
+            10m, ValueProp.Move, null, null, DamagePreviewTiming.Poison, HpLossHookPhase.AfterOsty, out _));
+        Assert.Equal(DamagePreviewTiming.Poison, halver.LastModifyHpLostTiming);
+        Assert.Equal(0x40, (int)ValueProp.IsAoe);
+        Assert.True((ValueProp.Move | ValueProp.IsAoe).IsPoweredAttack());
     }
 
     [Fact]

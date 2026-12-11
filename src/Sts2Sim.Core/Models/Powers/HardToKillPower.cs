@@ -17,7 +17,8 @@ public sealed class HardToKillPower : PowerModel
         decimal amount,
         ValueProp props,
         Creature? dealer,
-        CardModel? cardSource)
+        CardModel? cardSource,
+        DamagePreviewTiming timing)
     {
         if (!ReferenceEquals(target, Owner))
         {

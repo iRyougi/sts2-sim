@@ -175,9 +175,10 @@ public static class CreatureCmd
         return results;
     }
 
-    /// <summary>原版 v0.114.0 <c>CreatureCmd.Damage</c> 对单个目标的结算：ModifyDamage → 空跑
-    /// <see cref="GetDamageResults"/> → <c>BeforeDamageReceived</c> → <see cref="ApplyDamageResults"/> → 按
-    /// <see cref="DamageResults.AllResults"/> 顺序写伤害历史。结果顺序：原目标 → 宠物主人格挡 → 格挡前转移 → 格挡后转移。</summary>
+    /// <summary>原版 v0.115.0 <c>CreatureCmd.Damage</c> 对单个目标的结算：ModifyDamage →
+    /// <c>BeforeDamageReceived</c> → 空跑 <see cref="GetDamageResults"/>（v0.115.0 改为在钩子后重算，
+    /// 原版钩子前的第一次空跑仅用于受击 VFX，无头模拟器省略）→ <see cref="ApplyDamageResults"/> →
+    /// 按 <see cref="DamageResults.AllResults"/> 顺序写伤害历史。结果顺序：原目标 → 宠物主人格挡 → 格挡前转移 → 格挡后转移。</summary>
     private static async Task<IReadOnlyList<(DamageResult Result, bool Prevented)>> DamageSingle(
         ICombatState combatState,
         Creature target,
@@ -198,9 +199,9 @@ public static class CreatureCmd
         decimal modifiedAmount = Hook.ModifyDamage(combatState, target, dealer, amount, props, cardSource, cardPlay,
             out IEnumerable<AbstractModel> modifiers, modifyDamageHookType);
         await Hook.AfterModifyingDamageAmount(runState, combatState, cardSource, modifiers);
-        DamageResults damageResults = GetDamageResults(runState, combatState, target, modifiedAmount, props,
-            dealer, cardSource, cardPlay);
         await Hook.BeforeDamageReceived(combatState, target, modifiedAmount, props, dealer, cardSource);
+        DamageResults damageResults = GetDamageResults(runState, combatState, target, modifiedAmount, props,
+            dealer, cardSource, DamagePreviewTiming.None);
         await ApplyDamageResults(runState, combatState, damageResults);
 
         // 原版 v0.114.0 在结算之后按 AllResults 顺序写伤害历史。
@@ -213,9 +214,9 @@ public static class CreatureCmd
         return results;
     }
 
-    /// <summary>原版 v0.114.0 <c>CreatureCmd.GetDamageResultsPreview</c>：空跑结算，返回伤害若真打出会产生的全部结果
-    /// （含转移给 Wuppy/Osty 的部分），不改任何状态。原版供卡面 <c>DamageVar</c> 等预览使用；模拟器没有卡面预览（偏离 #148），
-    /// 这里只保留入口。</summary>
+    /// <summary>原版 v0.115.0 <c>CreatureCmd.GetDamageResultsPreview</c>：空跑结算，返回伤害若真打出会产生的全部结果
+    /// （含转移给 Wuppy/Osty 的部分），不改任何状态。供 <see cref="Models.Powers.PoisonPower.CalculateTotalDamageNextTurn"/>
+    /// 与卡面 <c>DamageVar</c> 等预览使用。</summary>
     public static IReadOnlyList<DamageResult> GetDamageResultsPreview(
         IRunState runState,
         ICombatState? combatState,
@@ -223,13 +224,14 @@ public static class CreatureCmd
         decimal damage,
         ValueProp props,
         Creature? dealer,
-        CardModel cardSource)
+        CardModel? cardSource,
+        DamagePreviewTiming timing)
     {
-        return GetDamageResults(runState, combatState, target, damage, props, dealer, cardSource, null)
+        return GetDamageResults(runState, combatState, target, damage, props, dealer, cardSource, timing)
             .AllResults().ToList();
     }
 
-    /// <summary>原版 v0.114.0 <c>CreatureCmd.GetDamageResults</c>：用 dryRun 的 <see cref="Creature.LoseHpInternal"/> /
+    /// <summary>原版 v0.115.0 <c>CreatureCmd.GetDamageResults</c>：用 dryRun 的 <see cref="Creature.LoseHpInternal"/> /
     /// <see cref="Creature.DamageBlockInternal"/> 算出各承受者的结果，不改状态。格挡由宠物主人承担；未格挡伤害经 BeforeOsty
     /// 阶段后由 <see cref="Hook.ModifyUnblockedDamageTarget"/> 决定承受者，再对承受者跑 AfterOsty；换了承受者时，其溢出伤害
     /// 再对原目标跑一次 AfterOsty。命中宠物且未转移时，主人另得一条只含格挡信息的结果。</summary>
@@ -241,7 +243,7 @@ public static class CreatureCmd
         ValueProp props,
         Creature? dealer,
         CardModel? cardSource,
-        CardPlay? cardPlay)
+        DamagePreviewTiming timing)
     {
         Creature blockOwner = target.PetOwner?.Creature ?? target;
         var beforeOstyModifiers = new List<AbstractModel>();
@@ -257,7 +259,7 @@ public static class CreatureCmd
         if (preBlockTarget is not null)
         {
             decimal hpLoss = Hook.ModifyHpLost(runState, combatState, target, remaining, props,
-                dealer, cardSource, HpLossHookPhase.BeforeWuppy, out modifiers);
+                dealer, cardSource, timing, HpLossHookPhase.BeforeWuppy, out modifiers);
             beforeWuppyModifiers.AddRange(modifiers);
             HpLossResult absorbed = preBlockTarget.LoseHpInternal(hpLoss, dryRun: true);
             preBlockRedirect = new DamageResult(preBlockTarget, props)
@@ -274,11 +276,11 @@ public static class CreatureCmd
         decimal blocked = blockOwner.DamageBlockInternal(remaining, props, dryRun: true);
         remaining = Math.Max(remaining - blocked, 0m);
         decimal unblocked = Hook.ModifyHpLost(runState, combatState, target, remaining, props,
-            dealer, cardSource, HpLossHookPhase.BeforeOsty, out modifiers);
+            dealer, cardSource, timing, HpLossHookPhase.BeforeOsty, out modifiers);
         beforeOstyModifiers.AddRange(modifiers);
         Creature receiver = Hook.ModifyUnblockedDamageTarget(combatState, target, unblocked, props, dealer);
         unblocked = Hook.ModifyHpLost(runState, combatState, receiver, unblocked, props,
-            dealer, cardSource, HpLossHookPhase.AfterOsty, out modifiers);
+            dealer, cardSource, timing, HpLossHookPhase.AfterOsty, out modifiers);
         afterOstyModifiers.AddRange(modifiers);
         HpLossResult receivedLoss = receiver.LoseHpInternal(unblocked, dryRun: true);
         var received = new DamageResult(receiver, props)
@@ -320,7 +322,7 @@ public static class CreatureCmd
         {
             unblockedRedirect = received;
             decimal overflow = Hook.ModifyHpLost(runState, combatState, target, remaining, props,
-                dealer, cardSource, HpLossHookPhase.AfterOsty, out modifiers);
+                dealer, cardSource, timing, HpLossHookPhase.AfterOsty, out modifiers);
             afterOstyModifiers2.AddRange(modifiers);
             DamageResult overflowResult;
             if (overflow > 0m)
@@ -481,16 +483,16 @@ public static class CreatureCmd
             out IEnumerable<AbstractModel> modifiers);
         await Hook.AfterModifyingDamageAmount(runState, null, cardSource, modifiers);
         Creature? dealer = cardSource?.Owner.Creature;
-        // v0.114.0 同一条管线：先空跑，再 BeforeDamageReceived，再结算。战斗外没有转移；出现即说明前提失效。
+        await Hook.BeforeDamageReceived(runState, null, target, modifiedAmount, props, dealer, cardSource);
+        // v0.115.0 同一条管线：在 BeforeDamageReceived 之后重算伤害结果再结算。战斗外没有转移；出现即说明前提失效。
         DamageResults damageResults = GetDamageResults(runState, null, target, modifiedAmount, props,
-            dealer, cardSource, null);
+            dealer, cardSource, DamagePreviewTiming.None);
         if (damageResults.BlockRedirect is not null || damageResults.PreBlockRedirect is not null ||
             damageResults.UnblockedRedirect is not null)
         {
             throw new InvalidOperationException("Run-level damage was redirected outside combat.");
         }
 
-        await Hook.BeforeDamageReceived(runState, null, target, modifiedAmount, props, dealer, cardSource);
         await ApplyDamageResults(runState, null, damageResults);
         DamageResult result = damageResults.Original;
 
@@ -583,7 +585,8 @@ public static class CreatureCmd
             combatState!.Enemies.Contains(target) && !deferCleanup)
             combatState.RemoveCreature(target);
         // 原版先 RemoveCreature 再 RemoveAllPowersAfterDeath：已移出战斗的生物不再咨询监听者。
-        if (!deferCleanup)
+        // v0.115.0：行动/攻击中死亡但已被 AfterDeath 复活（target.IsAlive）时当场清能力，不再推迟给不会触发的收尾路径。
+        if (!deferCleanup || target.IsAlive)
             await RemoveAllPowersAfterDeath(target);
         if (target.IsPlayer)
             target.Player!.PlayerCombatState?.OrbQueue.Clear();

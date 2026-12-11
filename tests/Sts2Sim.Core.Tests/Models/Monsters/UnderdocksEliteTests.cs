@@ -143,6 +143,14 @@ public sealed class UnderdocksEliteTests : IDisposable
                 await CreatureCmd.Damage(state, [colony.Creature], 12m, ValueProp.Move, targets[0], null, null);
                 Assert.Equal(20, hpBefore - colony.Creature.CurrentHp);
                 Assert.Equal(0, shell.DisplayAmount);
+                // v0.115.0：DamagePreviewTiming.Poison 预览不扣本回合已受伤害，仅按 Amount 封顶；Immediate/None 仍扣本回合已受伤害。
+                Assert.Equal(0m, shell.ModifyHpLostBeforeOstyLate(colony.Creature, 25m,
+                    ValueProp.Unblockable | ValueProp.Unpowered, null, null, DamagePreviewTiming.Immediate));
+                Assert.Equal(20m, shell.ModifyHpLostBeforeOstyLate(colony.Creature, 25m,
+                    ValueProp.Unblockable | ValueProp.Unpowered, null, null, DamagePreviewTiming.Poison));
+                PoisonPower poison = (await PowerCmd.Apply<PoisonPower>(state, colony.Creature, 25m, targets[0], null))!;
+                Assert.Equal(20, poison.CalculateTotalDamageNextTurn());
+                await PowerCmd.Remove(poison);
                 await Hook.BeforeSideTurnStart(state, CombatSide.Enemy, state.Enemies);
                 await CreatureCmd.Damage(state, [colony.Creature], 1m, ValueProp.Move, targets[0], null, null);
                 Assert.Equal(19, shell.DisplayAmount);

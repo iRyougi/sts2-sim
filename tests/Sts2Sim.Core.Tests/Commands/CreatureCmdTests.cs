@@ -204,7 +204,8 @@ public class CreatureCmdTests
             decimal amount,
             ValueProp props,
             Creature? dealer,
-            CardModel? cardSource)
+            CardModel? cardSource,
+            DamagePreviewTiming timing)
         {
             calls.Add("modify-hp");
             return amount - 1m;
@@ -258,9 +259,9 @@ public class CreatureCmdTests
         if (second is not null) second.CombatState = state;
         target.GainBlockInternal(block);
 
-        // v0.114.0 空跑预览（ModifyDamage 之后的 12）与实际结果一致，且不改任何状态。
+        // v0.115.0 空跑预览（ModifyDamage 之后的 12）与实际结果一致，且不改任何状态。
         IReadOnlyList<DamageResult> preview = CreatureCmd.GetDamageResultsPreview(
-            state.RunState, state, target, 12m, ValueProp.Move, null, null!);
+            state.RunState, state, target, 12m, ValueProp.Move, null, null, DamagePreviewTiming.Immediate);
         Assert.Equal((absorberHp, block, 30), (absorber.CurrentHp, target.Block, target.CurrentHp));
 
         var results = await CreatureCmd.Damage(state, [target], 10m, ValueProp.Move, null, null, null);
@@ -376,8 +377,31 @@ public class CreatureCmdTests
         // 6 + 4 + 2（probe 的加法修正），HP 修正 -1。
         Assert.Equal(19, target.CurrentHp);
         Assert.Equal(11, results[0].UnblockedDamage);
-        // 原版 v0.114.0：战斗内 ModifyDamage 之后立即 AfterModifyingDamageAmount 通知修正者，早于 HP 修正空跑（#1114）。
-        Assert.Equal(["modify-damage", "finished", "modify-hp"], calls.Take(3));
+        // 原版 v0.115.0：ModifyDamage 后立即 AfterModifyingDamageAmount，再 BeforeDamageReceived，之后重算 GetDamageResults（无头省略钩子前 VFX-only 空跑）。
+        Assert.Equal(["modify-damage", "finished", "before", "finished", "modify-hp"], calls.Take(5));
+
+        // v0.115.0：BeforeDamageReceived 中修改格挡/状态，随后重算的 GetDamageResults 必须按新状态结算。
+        Creature shielded = MakeCreature(30);
+        var shieldInBefore = new GainBlockInBeforeDamageProbe(4m);
+        var shieldedState = new FakeCombatState(new FakeRunState(shieldInBefore));
+        DamageResult recomputed = Assert.Single(
+            await CreatureCmd.Damage(shieldedState, [shielded], 8m, ValueProp.Move, null, null, null));
+        Assert.Equal(4, recomputed.BlockedDamage);
+        Assert.Equal(4, recomputed.UnblockedDamage);
+        Assert.Equal(26, shielded.CurrentHp);
+        Assert.Equal(0, shielded.Block);
+    }
+
+    private sealed class GainBlockInBeforeDamageProbe(decimal block) : RelicModel
+    {
+        public override Sts2Sim.Core.Entities.Relics.RelicRarity Rarity => Sts2Sim.Core.Entities.Relics.RelicRarity.Common;
+        public override bool ShouldReceiveCombatHooks => true;
+        public override Task BeforeDamageReceived(Creature target, decimal amount, ValueProp props,
+            Creature? dealer, CardModel? cardSource)
+        {
+            target.GainBlockInternal(block);
+            return Task.CompletedTask;
+        }
     }
 
     [Fact]
@@ -479,9 +503,8 @@ public class CreatureCmdTests
         Assert.Equal(0, result.BlockedDamage);
         Assert.Equal(9, result.UnblockedDamage);
         Assert.Equal(
-            // v0.114.0：ModifyDamage 后立即 AfterModifyingDamageAmount 通知修正者（#1114）；HP 修正先空跑，
-            // BeforeDamageReceived 之后才结算并通知修正者；再 AfterCurrentHpChanged、AfterDamageReceived。
-            ["modify-damage", "finished", "modify-hp", "before", "finished", "finished", "finished", "after", "finished"],
+            // v0.115.0：ModifyDamage 后立即 AfterModifyingDamageAmount，再 BeforeDamageReceived，之后重算 HP 修正并结算；再 AfterCurrentHpChanged、AfterDamageReceived。
+            ["modify-damage", "finished", "before", "finished", "modify-hp", "finished", "finished", "after", "finished"],
             calls);
     }
 

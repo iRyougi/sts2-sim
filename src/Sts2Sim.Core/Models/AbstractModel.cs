@@ -654,13 +654,13 @@ public abstract class AbstractModel : IComparable<AbstractModel>
     // 原版把未格挡伤害的修正分成 Osty 重定向前后两个阶段，各有一个 Late 轮次；
     // Hook.ModifyHpLost 按 HpLossHookPhase 依次调用，重定向发生在两个阶段之间。
     public virtual decimal ModifyHpLostBeforeOsty(Creature target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource) => amount;
+        Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing) => amount;
 
     public virtual decimal ModifyHpLostBeforeOstyLate(Creature target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource) => amount;
+        Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing) => amount;
 
     public virtual decimal ModifyHpLostAfterOsty(Creature target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource) => amount;
+        Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing) => amount;
 
     public virtual Task AfterModifyingHpLostBeforeOsty() => Task.CompletedTask;
 
@@ -697,7 +697,7 @@ public abstract class AbstractModel : IComparable<AbstractModel>
     }
 
     public virtual decimal ModifyHpLostAfterOstyLate(Creature target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource) => amount;
+        Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing) => amount;
 
     public virtual Task AfterModifyingHpLostAfterOsty() => Task.CompletedTask;
 

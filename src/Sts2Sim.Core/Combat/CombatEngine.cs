@@ -422,39 +422,29 @@ public sealed class CombatEngine
 
         Task? previousResult = null;
         var all = new List<Task>();
-        float delay = 0f;
-        int index = 0;
         foreach (CardModel card in turnEndCards)
         {
-            Task move = AddTurnEndCardToPlayPileWithDelay(card, delay);
-            Task wait = previousResult is null ? move : Task.WhenAll(move, previousResult);
-            // 原版 v0.113.1 DoTurnEndCards：已移出战斗状态的卡不结算、不计入延迟序号（#922）。模拟器没有卡牌
-            // HasBeenRemovedFromState 标记，与 CardPileCmd.AddAsync 同用"不在任何牌堆"作移除代理（偏离登记）。
-            if (card.Pile is null)
-            {
-                continue;
-            }
+            // 原版 v0.115.0 DoTurnEndCards：Cmd.Wait(delay) 在 NonInteractive/Instant 模式下立即完成；
+            // 下一张卡在 ResolveTurnEndCardEffects 中等待前一张卡完成后，再检查是否已移出战斗状态并移入 Play。
+            Task wait = previousResult ?? Task.CompletedTask;
             Task<CardPileAddResult?> result = ResolveTurnEndCardEffects(card, wait);
             // Native TweenTurnEndCardToResultPile only awaits this result and a visual tween.
             // No gameplay work follows the success check; headless retains the result dependency.
             all.Add(result);
             previousResult = result;
-            delay += 0.8f * (1f - (float)index / (index + 3f));
-            index++;
         }
         await Task.WhenAll(all);
-
-        Task<CardPileAddResult> AddTurnEndCardToPlayPileWithDelay(CardModel card, float visualDelay)
-        {
-            // Cmd.Wait is immediate in NonInteractive/Instant mode. Keep delay calculation,
-            // without introducing wall-clock scheduling into the simulator.
-            _ = visualDelay;
-            return CardPileCmd.AddAsync(combatState, card, PileType.Play);
-        }
 
         async Task<CardPileAddResult?> ResolveTurnEndCardEffects(CardModel card, Task wait)
         {
             await wait;
+            // 原版 v0.115.0 ResolveTurnEndCardEffects：等待前一张卡之后再检查 HasBeenRemovedFromState，
+            // 被前一张回合末卡移除的牌跳过不入 Play 也不结算。模拟器与 CardPileCmd.AddAsync 同用"不在任何牌堆"作移除代理（偏离登记）。
+            if (card.Pile is null)
+            {
+                return null;
+            }
+            await CardPileCmd.AddAsync(combatState, card, PileType.Play);
             await card.ResolveTurnEndInHandEffect();
             return card.HasKeyword(CardKeyword.Ethereal)
                 ? await CardPileCmd.Exhaust(combatState, card, causedByEthereal: true)

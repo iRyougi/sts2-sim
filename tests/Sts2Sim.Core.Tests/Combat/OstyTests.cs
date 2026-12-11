@@ -27,14 +27,14 @@ file sealed class OstyHookProbe : RelicModel
     public decimal? SummonOverride { get; set; }
 
     public override decimal ModifyHpLostBeforeOsty(Creature target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource)
+        Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing)
     {
         Calls.Add($"before:{OstyFixture.Name(target)}");
         return amount;
     }
 
     public override decimal ModifyHpLostAfterOsty(Creature target, decimal amount, ValueProp props,
-        Creature? dealer, CardModel? cardSource)
+        Creature? dealer, CardModel? cardSource, DamagePreviewTiming timing)
     {
         Calls.Add($"after:{OstyFixture.Name(target)}");
         return amount;
@@ -176,8 +176,8 @@ public sealed class OstyDamageRedirectionTests : IDisposable
                     ownerBlock.WasBlockBroken, ownerBlock.WasFullyBlocked));
                 break;
             case "phase-order":
-                // v0.114.0：HP 修正先空跑，BeforeDamageReceived 在其后。
-                Assert.Equal(new[] { "before:player", "after:osty", "after:player", "hit:player<-enemy:none" },
+                // v0.115.0：BeforeDamageReceived 之后重算 GetDamageResults（无头省略钩子前 VFX-only 空跑）。
+                Assert.Equal(new[] { "hit:player<-enemy:none", "before:player", "after:osty", "after:player" },
                     probe.Calls);
                 break;
         }

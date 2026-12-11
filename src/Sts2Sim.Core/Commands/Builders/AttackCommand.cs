@@ -45,6 +45,8 @@ public sealed class AttackCommand
 
     public bool IsSingleTargeted => _singleTarget != null;
 
+    public Creature? SingleTarget => _singleTarget;
+
     public bool IsMultiTargeted => _combatState != null;
 
     public bool IsRandomlyTargeted { get; private set; }
@@ -185,7 +187,7 @@ public sealed class AttackCommand
             }
         }
 
-        if (attacker != null && attacker.IsDead && !attackerWasDead && !(attacker.Monster?.IsPerformingMove ?? false))
+        if (!wasAttacking && attacker != null && attacker.IsDead && !attackerWasDead && !(attacker.Monster?.IsPerformingMove ?? false))
         {
             ICombatState? combatState = attacker.CombatState;
             if (combatState != null && Hook.ShouldCreatureBeRemovedFromCombatAfterDeath(combatState, attacker) &&

@@ -14,6 +14,7 @@ public enum ValueProp
     Move = 8,
     SkipHurtAnim = 0x10,
     FromArrow = 0x20,
+    IsAoe = 0x40,
 }
 
 public static class ValuePropExtensions

@@ -30,7 +30,8 @@ public sealed class BeatingRemnant : RelicModel
         decimal amount,
         ValueProp props,
         Creature? dealer,
-        CardModel? cardSource)
+        CardModel? cardSource,
+        DamagePreviewTiming timing)
     {
         if (Owner.Creature.CombatState?.IsLiveCombat() != true)
         {

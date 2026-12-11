@@ -110,6 +110,23 @@ internal sealed class PausedTurnEndProbeCard : CardModel
     }
 }
 
+internal sealed class RemoveOtherOnTurnEndCard : CardModel
+{
+    public CardModel CardToRemove { get; set; } = null!;
+    public override CardType Type => CardType.Status;
+    public override CardRarity Rarity => CardRarity.Status;
+    public override TargetType TargetType => TargetType.None;
+    public override int MaxUpgradeLevel => 0;
+    protected override int CanonicalEnergyCost => -1;
+    protected override bool HasTurnEndInHandEffect => true;
+
+    protected override Task OnTurnEndInHand()
+    {
+        CardPileCmd.Remove(CardToRemove);
+        return Task.CompletedTask;
+    }
+}
+
 [Collection("ModelDb")]
 public sealed class TurnEndInHandCardBatchTests : IDisposable
 {
@@ -351,6 +368,7 @@ public sealed class TurnEndInHandCardBatchTests : IDisposable
     [InlineData("ethereal-effect")]
     [InlineData("lethal-effect")]
     [InlineData("paused-effect")]
+    [InlineData("removed-by-earlier-card")]
     public async Task TurnEnd_PreservesPhasesAndEnding(string scenario)
     {
         var run = new RunState("399-turn-end-" + scenario, new Overgrowth());
@@ -385,11 +403,26 @@ public sealed class TurnEndInHandCardBatchTests : IDisposable
                 await turn;
             }
 
-            // Native DoTurnEndCards starts B's move independently of A's effect completion.
-            // In Instant/NonInteractive mode Cmd.Wait is complete: B must already be in Play.
-            Assert.True(secondPileWhilePaused == PileType.Play,
-                $"seed=399-turn-end-{scenario}; native Instant dependency contract expects B in Play while A waits; actual={secondPileWhilePaused}; resumed effect saw hand={first.HandCountAfterPause}");
-            Assert.Equal(0, first.HandCountAfterPause);
+            // v0.115.0 DoTurnEndCards：入 Play 移到 ResolveTurnEndCardEffects 内 await waitTask 之后，
+            // A 仍在执行回合末效果时，B 仍留在手牌中，未提前移入 Play。
+            Assert.True(secondPileWhilePaused == PileType.Hand,
+                $"seed=399-turn-end-{scenario}; v0.115.0 expects B to stay in Hand while A awaits; actual={secondPileWhilePaused}; resumed effect saw hand={first.HandCountAfterPause}");
+            Assert.Equal(1, first.HandCountAfterPause);
+        }
+        else if (scenario == "removed-by-earlier-card")
+        {
+            var remover = (RemoveOtherOnTurnEndCard)new RemoveOtherOnTurnEndCard().MutableClone();
+            remover.AssignOwner(player);
+            piles.Hand.AddInternal(remover);
+            CardModel second = AddCardToHand(player, typeof(Debt));
+            remover.CardToRemove = second;
+            int goldBefore = player.Gold;
+
+            await CombatEngine.DoTurnEndAsync(combat, player);
+
+            Assert.Same(piles.DiscardPile, remover.Pile);
+            Assert.Null(second.Pile);
+            Assert.Equal(goldBefore, player.Gold);
         }
         else if (scenario == "ethereal-effect")
         {

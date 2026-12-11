@@ -28,18 +28,31 @@ public sealed class PoisonPower : PowerModel
     public int CalculateTotalDamageNextTurn()
     {
         decimal total = 0m;
-        int triggerCount = TriggerCount;
+        int triggerCount = Math.Min(Amount, TriggerCount);
+        ICombatState combatState = Owner.CombatState!;
         for (int index = 0; index < triggerCount; index++)
         {
-            total += Hook.ModifyDamage(
-                Owner.CombatState!,
+            decimal damage = Amount - index;
+            damage = Hook.ModifyDamage(
+                combatState,
                 Owner,
                 dealer: null,
-                Amount - index,
+                damage,
                 ValueProp.Unblockable | ValueProp.Unpowered,
                 cardSource: null,
                 cardPlay: null,
                 out _);
+            IReadOnlyList<DamageResult> damageResultsPreview = CreatureCmd.GetDamageResultsPreview(
+                combatState.RunState,
+                combatState,
+                Owner,
+                damage,
+                ValueProp.Unblockable | ValueProp.Unpowered,
+                dealer: null,
+                cardSource: null,
+                DamagePreviewTiming.Poison);
+            damage = damageResultsPreview.Sum(result => (decimal)result.TotalDamage + result.OverkillDamage);
+            total += damage;
         }
 
         return (int)total;

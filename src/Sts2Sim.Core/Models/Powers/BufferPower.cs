@@ -17,7 +17,8 @@ public sealed class BufferPower : PowerModel
         decimal amount,
         ValueProp props,
         Creature? dealer,
-        CardModel? cardSource)
+        CardModel? cardSource,
+        DamagePreviewTiming timing)
     {
         return target == Owner && cardSource is not Cards.BrightestFlame ? 0m : amount;
     }
